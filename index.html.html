@@ -1,0 +1,3475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EV3 가상 배기음 Pro v5 (HUD Edition)</title>
+  <style>
+    /* =====================================================================
+       Design Tokens & 7-Mode Dynamic Theme (100% Pure Vanilla CSS)
+    ===================================================================== */
+    :root {
+      --bg: #070a10;
+      --surface: #111724;
+      --surface-2: #0c111b;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #f8fafc;
+      --sub: #94a3b8;
+      --muted: #64748b;
+
+      --accent: #84cc16;
+      --accent-2: #22c55e;
+      --accent-soft: rgba(132, 204, 22, 0.16);
+      --accent-glow: rgba(132, 204, 22, 0.42);
+      --chg: #38bdf8;
+      --chg-glow: rgba(56, 189, 248, 0.45);
+      --danger: #ef4444;
+      --amber: #f59e0b;
+      --ok: #22c55e;
+
+      --font: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    body[data-mode="ev3gt"]      { --accent: #84cc16; --accent-2: #22c55e; --accent-soft: rgba(132, 204, 22, 0.16); --accent-glow: rgba(132, 204, 22, 0.45); }
+    body[data-mode="supersonic"] { --accent: #f97316; --accent-2: #ef4444; --accent-soft: rgba(249, 115, 22, 0.17); --accent-glow: rgba(249, 115, 22, 0.46); }
+    body[data-mode="ice"]        { --accent: #ef4444; --accent-2: #f59e0b; --accent-soft: rgba(239, 68, 68, 0.17);  --accent-glow: rgba(239, 68, 68, 0.46); }
+    body[data-mode="taycan"]     { --accent: #38bdf8; --accent-2: #6366f1; --accent-soft: rgba(56, 189, 248, 0.17); --accent-glow: rgba(56, 189, 248, 0.46); }
+    body[data-mode="stylish"]    { --accent: #f59e0b; --accent-2: #fbbf24; --accent-soft: rgba(245, 158, 11, 0.17); --accent-glow: rgba(245, 158, 11, 0.44); }
+    body[data-mode="bmw"]        { --accent: #60a5fa; --accent-2: #818cf8; --accent-soft: rgba(96, 165, 250, 0.17); --accent-glow: rgba(96, 165, 250, 0.44); }
+    body[data-mode="custom"]     { --accent: #a855f7; --accent-2: #ec4899; --accent-soft: rgba(168, 85, 247, 0.18); --accent-glow: rgba(168, 85, 247, 0.46); }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.4;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .hide { display: none !important; }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, var(--accent-glow) 0%, transparent 48%);
+      opacity: 0.45;
+      transition: background 0.3s ease;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 10px 10px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, #131a27 0%, #0e141f 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      background: linear-gradient(180deg, #1d273b 0%, #141c2c 100%);
+      border: 1px solid var(--border-hi);
+      border-radius: 10px;
+      padding: 8px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover { background: linear-gradient(180deg, #25334d 0%, #1a2438 100%); border-color: #475569; }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.38; pointer-events: none; }
+
+    /* =====================================================================
+       1. Top Sticky Header & Android Bridge Banner
+    ===================================================================== */
+    .topbar {
+      position: sticky;
+      top: 8px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      background: rgba(14, 20, 31, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-hi);
+      border-radius: 15px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
+    }
+    .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .spec-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .btn-icon { width: 34px; min-width: 34px; padding: 0; font-size: 13.5px; }
+    .btn-hud-quick {
+      padding: 0 9px;
+      font-size: 11px;
+      background: var(--surface-2);
+      border-color: var(--border-hi);
+      color: #e2e8f0;
+    }
+    .btn-pwr {
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #060a0f;
+      box-shadow: 0 0 16px -3px var(--accent-glow);
+    }
+    .btn-pwr:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .btn-pwr.on {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.7);
+      color: #fca5a5;
+      box-shadow: none;
+    }
+
+    /* Android Bridge Banner */
+    .android-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 13px;
+      background: rgba(56, 189, 248, 0.11);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      font-size: 11px;
+    }
+    .android-bar.show { display: flex; }
+    .android-bar .t { font-weight: 800; color: #7dd3fc; }
+    .android-bar .d { color: var(--sub); font-size: 10px; }
+    .pill-bg { min-height: 30px; padding: 4px 10px; border-radius: 999px; font-size: 10.5px; }
+    .pill-bg.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+    /* =====================================================================
+       2. Compact HUD Control Bar & Pure OLED HUD Stage
+    ===================================================================== */
+    .hud-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 10px;
+    }
+    .hud-tb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .hud-design-sw {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      width: 100%;
+    }
+    .hud-d-btn {
+      min-height: 34px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 800;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--sub);
+    }
+    .hud-d-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 0 12px -4px var(--accent-glow);
+    }
+    .hud-quick-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      gap: 5px;
+      width: 100%;
+    }
+    .hud-q-btn {
+      min-height: 32px;
+      padding: 5px 8px;
+      font-size: 11px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hi);
+      color: #cbd5e1;
+    }
+    .hud-q-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .hud-q-btn.fs-primary {
+      background: linear-gradient(135deg, var(--accent-soft), rgba(255, 255, 255, 0.04));
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* HUD Stage Wrapper */
+    .hud-stage-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .hud-viewport {
+      position: relative;
+      background: #000000;
+      border: 1.5px solid var(--border-hi);
+      border-radius: 18px;
+      overflow: hidden;
+      container-type: inline-size;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 28px -14px var(--accent-glow);
+      transition: width 0.2s ease, aspect-ratio 0.2s ease;
+    }
+    .hud-viewport.is-landscape {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    .hud-viewport.is-portrait {
+      width: min(100%, 330px);
+      aspect-ratio: 9 / 14;
+    }
+
+    /* Custom Background Layer inside HUD */
+    .hud-bg-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .hud-bg-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    .hud-bg-scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.56);
+      display: none;
+    }
+
+    /* Fullscreen HUD Mode */
+    .hud-stage-wrap.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      padding: 6px;
+      overflow: hidden;
+    }
+    .hud-stage-wrap.is-fullscreen .hud-viewport {
+      border-radius: 4px;
+      border-color: #111827;
+      box-shadow: none;
+    }
+    .hud-stage-wrap.is-fullscreen .hud-viewport.is-landscape {
+      width: min(100vw - 12px, calc((100dvh - 12px) * 16 / 9));
+      max-height: calc(100dvh - 12px);
+      aspect-ratio: 16 / 9;
+    }
+    .hud-stage-wrap.is-fullscreen .hud-viewport.is-portrait {
+      width: min(100vw - 12px, calc((100dvh - 12px) * 9 / 16));
+      max-width: 520px;
+      max-height: calc(100dvh - 12px);
+      aspect-ratio: 9 / 16;
+    }
+    /* Force 90-degree CSS rotation inside Fullscreen HUD when phone rotation lock is on */
+    .hud-stage-wrap.is-fullscreen.is-rot90 .hud-viewport {
+      width: min(100dvh - 12px, calc((100vw - 12px) * 16 / 9));
+      height: min(100vw - 12px, calc((100dvh - 12px) * 9 / 16));
+      max-width: none;
+      max-height: none;
+      aspect-ratio: 16 / 9;
+      transform: rotate(90deg);
+    }
+
+    .hud-mirror {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.18s ease;
+    }
+    .hud-mirror.mirrored { transform: scaleX(-1); }
+
+    /* =====================================================================
+       CRITICAL CSS ISOLATION FOR 3 HUD DESIGNS
+    ===================================================================== */
+    .hud-view {
+      display: none !important;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      color: #ffffff;
+      overflow: hidden;
+    }
+    #hudDesign1.active { display: flex !important; }
+    #hudDesign2.active { display: flex !important; }
+    #hudDesign3.active { display: grid !important; }
+
+    /* Floating Event Banner (Popcorn / Sonic Boom / Kickdown / BOV / 0-100) */
+    .hud-event {
+      position: absolute;
+      top: 10%;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      z-index: 25;
+      pointer-events: none;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: clamp(11px, 2.8cqw, 18px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      background: rgba(239, 68, 68, 0.94);
+      color: #ffffff;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.8);
+      opacity: 0;
+      white-space: nowrap;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .hud-event.show  { opacity: 1; transform: translateX(-50%) scale(1); }
+    .hud-event.sonic { background: #38bdf8; color: #05080d; box-shadow: 0 0 22px rgba(56, 189, 248, 0.85); }
+    .hud-event.kick  { background: var(--accent); color: #05080d; box-shadow: 0 0 22px var(--accent-glow); }
+    .hud-event.bov   { background: #f59e0b; color: #05080d; box-shadow: 0 0 22px rgba(245, 158, 11, 0.85); }
+
+    /* =====================================================================
+       DESIGN 1 (#hudDesign1): 퓨어 미니멀 HUD (Pure Minimal Glass HUD)
+    ===================================================================== */
+    #hudDesign1 {
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(12px, 3.6cqw, 28px) clamp(14px, 4.5cqw, 36px) clamp(10px, 3cqw, 24px);
+    }
+    .d1-rpm-trk {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .d1-rpm-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .d1-rpm-fill.redline {
+      background: #ef4444;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.95);
+    }
+
+    .d1-center {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4cqw;
+      min-height: 0;
+      padding: 0 2cqw;
+    }
+    .hud-viewport.is-portrait .d1-center {
+      flex-direction: column;
+      justify-content: center;
+      gap: 6cqw;
+      text-align: center;
+    }
+
+    .d1-spd-grp {
+      display: flex;
+      align-items: baseline;
+      gap: clamp(6px, 1.6cqw, 14px);
+    }
+    .hud-viewport.is-portrait .d1-spd-grp {
+      flex-direction: column;
+      align-items: center;
+      gap: 1cqw;
+    }
+    .d1-spd-num {
+      font-weight: 200;
+      line-height: 0.9;
+      letter-spacing: -0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 26px rgba(255, 255, 255, 0.22);
+      min-width: 2.3ch;
+      text-align: right;
+      font-size: clamp(68px, 21cqw, 168px);
+    }
+    .hud-viewport.is-portrait .d1-spd-num {
+      font-size: clamp(78px, 38cqw, 148px);
+      text-align: center;
+    }
+    .d1-spd-unit {
+      font-weight: 300;
+      color: rgba(255, 255, 255, 0.48);
+      font-size: clamp(13px, 2.8cqw, 24px);
+    }
+    .hud-viewport.is-portrait .d1-spd-unit { font-size: clamp(14px, 5cqw, 22px); }
+
+    .d1-info {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(5px, 1.6cqw, 14px);
+      align-items: flex-start;
+    }
+    .hud-viewport.is-portrait .d1-info { align-items: center; }
+
+    .d1-gear-row { display: flex; align-items: baseline; gap: clamp(8px, 2cqw, 16px); }
+    .d1-gear {
+      font-weight: 300;
+      line-height: 1;
+      color: var(--accent);
+      text-shadow: 0 0 20px var(--accent-glow);
+      font-size: clamp(28px, 6.5cqw, 54px);
+    }
+    .hud-viewport.is-portrait .d1-gear { font-size: clamp(34px, 14cqw, 56px); }
+
+    .d1-mode {
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: clamp(12px, 2.5cqw, 21px);
+      white-space: nowrap;
+    }
+    .hud-viewport.is-portrait .d1-mode { font-size: clamp(14px, 5cqw, 20px); }
+
+    .d1-sub {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 2cqw, 16px);
+      font-size: clamp(10px, 2cqw, 16px);
+      color: rgba(255, 255, 255, 0.62);
+      white-space: nowrap;
+    }
+    .hud-viewport.is-portrait .d1-sub { font-size: clamp(11px, 4cqw, 15px); }
+    .d1-gps-tag { color: rgba(56, 189, 248, 0.85); }
+
+    .d1-energy {
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto 1fr auto auto;
+      align-items: center;
+      gap: clamp(6px, 1.6cqw, 14px);
+      flex-shrink: 0;
+    }
+    .d1-elbl {
+      font-size: clamp(9px, 1.7cqw, 12.5px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+    .d1-elbl.chg { color: var(--chg); }
+    .d1-elbl.pwr { color: var(--accent); }
+    .d1-bipolar {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.11);
+      overflow: hidden;
+    }
+    .d1-bmid {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.6);
+      transform: translateX(-50%);
+      z-index: 2;
+    }
+    .d1-chg-f { position: absolute; right: 50%; top: 0; bottom: 0; width: 0%; background: var(--chg); }
+    .d1-pwr-f { position: absolute; left: 50%; top: 0; bottom: 0; width: 0%; background: var(--accent); }
+    .d1-eval {
+      min-width: 72px;
+      text-align: right;
+      font-size: clamp(9.5px, 1.75cqw, 13px);
+      font-weight: 800;
+      color: var(--sub);
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       DESIGN 2 (#hudDesign2): 모터스포츠 텔레메트리 HUD
+    ===================================================================== */
+    #hudDesign2 {
+      flex-direction: column;
+      padding: clamp(8px, 2.2cqw, 18px);
+      gap: clamp(6px, 1.5cqw, 12px);
+      background: repeating-linear-gradient(135deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 6px);
+    }
+    .d2-led-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(3px, 1cqw, 10px);
+      padding: clamp(4px, 1cqw, 8px) clamp(8px, 2cqw, 16px);
+      background: rgba(11, 15, 23, 0.9);
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .d2-led {
+      width: clamp(10px, 2.7cqw, 22px);
+      height: clamp(10px, 2.7cqw, 22px);
+      border-radius: 50%;
+      background: #172030;
+      border: 1.5px solid #263349;
+      flex-shrink: 0;
+    }
+    .hud-viewport.is-portrait .d2-led { width: clamp(11px, 4.2cqw, 18px); height: clamp(11px, 4.2cqw, 18px); }
+    @keyframes d2Flash {
+      0%, 100% { background: #ef4444; border-color: #fecaca; box-shadow: 0 0 14px #ef4444; }
+      50%      { background: #22d3ee; border-color: #cffafe; box-shadow: 0 0 14px #22d3ee; }
+    }
+    .d2-led-bar.redline-flash .d2-led { animation: d2Flash 0.18s infinite; }
+
+    .d2-rpm-row {
+      display: flex;
+      align-items: center;
+      gap: clamp(6px, 1.6cqw, 14px);
+      padding: clamp(4px, 0.9cqw, 7px) clamp(8px, 1.6cqw, 14px);
+      background: rgba(11, 15, 23, 0.9);
+      border: 1px solid #1e293b;
+      border-radius: 9px;
+      flex-shrink: 0;
+    }
+    .d2-rpm-segs {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      gap: 2px;
+      height: clamp(10px, 2.2cqw, 18px);
+    }
+    .d2-rpm-seg { border-radius: 2px; background: #161f30; transform: skewX(-12deg); }
+    .d2-rpm-num {
+      min-width: 9ch;
+      text-align: right;
+      font-weight: 900;
+      font-size: clamp(10px, 2.2cqw, 17px);
+      white-space: nowrap;
+    }
+    .hud-viewport.is-portrait .d2-rpm-num { font-size: clamp(11px, 3.8cqw, 15px); }
+
+    .d2-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: clamp(5px, 1.3cqw, 10px);
+      grid-template-columns: 1fr 0.92fr 1.35fr;
+    }
+    .hud-viewport.is-portrait .d2-grid {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .d2-cell {
+      background: rgba(11, 15, 23, 0.88);
+      border: 1px solid #1e293b;
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(5px, 1.3cqw, 12px);
+      min-width: 0;
+      min-height: 0;
+    }
+    .d2-spd-num {
+      font-weight: 900;
+      font-style: italic;
+      line-height: 0.92;
+      font-size: clamp(38px, 11.5cqw, 98px);
+      letter-spacing: -0.04em;
+    }
+    .hud-viewport.is-portrait .d2-spd-num { font-size: clamp(42px, 19cqw, 78px); }
+    .d2-spd-lbl {
+      margin-top: 3px;
+      font-weight: 900;
+      font-style: italic;
+      color: var(--muted);
+      font-size: clamp(9px, 1.7cqw, 14px);
+    }
+
+    .d2-gear-cell {
+      border: 2px solid var(--accent);
+      background: linear-gradient(180deg, var(--accent-soft) 0%, rgba(9, 13, 20, 0.92) 90%);
+      box-shadow: inset 0 0 24px -10px var(--accent-glow);
+    }
+    .d2-gear-num {
+      font-weight: 900;
+      line-height: 0.88;
+      color: var(--accent);
+      text-shadow: 0 0 22px var(--accent-glow);
+      font-size: clamp(44px, 13.5cqw, 116px);
+    }
+    .hud-viewport.is-portrait .d2-gear-num { font-size: clamp(50px, 23cqw, 94px); }
+    .d2-gear-tag {
+      margin-top: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: clamp(8.5px, 1.55cqw, 12px);
+      font-weight: 900;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .d2-telem {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: clamp(4px, 1cqw, 8px);
+      min-height: 0;
+    }
+    .hud-viewport.is-portrait .d2-telem { grid-column: 1 / -1; }
+    .d2-mcard {
+      background: rgba(11, 15, 23, 0.88);
+      border: 1px solid #1e293b;
+      border-radius: 9px;
+      padding: clamp(5px, 1.2cqw, 10px) clamp(7px, 1.4cqw, 12px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    .d2-mk { font-size: clamp(7.5px, 1.35cqw, 11px); font-weight: 800; color: var(--muted); }
+    .d2-mv {
+      font-size: clamp(10px, 2.05cqw, 16px);
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hud-viewport.is-portrait .d2-mv { font-size: clamp(12px, 4.4cqw, 16px); }
+    .d2-mcard.pop-flash {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: #ef4444;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.6);
+    }
+
+    /* =====================================================================
+       DESIGN 3 (#hudDesign3): 파이터 콕핏 HUD (Fighter Cockpit SF HUD)
+    ===================================================================== */
+    #hudDesign3 {
+      grid-template-columns: clamp(36px, 9.5cqw, 74px) 1fr clamp(36px, 9.5cqw, 74px);
+      padding: clamp(10px, 2.4cqw, 20px) clamp(8px, 2.2cqw, 18px);
+      gap: clamp(6px, 2cqw, 16px);
+      align-items: stretch;
+      transition: box-shadow 0.14s ease;
+    }
+    .hud-viewport.is-portrait #hudDesign3 {
+      grid-template-columns: clamp(38px, 14cqw, 58px) 1fr clamp(38px, 14cqw, 58px);
+      gap: clamp(6px, 2.4cqw, 12px);
+    }
+    #hudDesign3.shockwave { box-shadow: inset 0 0 60px var(--accent-glow); }
+
+    .d3-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      height: 100%;
+    }
+    .d3-rlbl {
+      font-family: var(--mono);
+      font-size: clamp(8px, 1.5cqw, 11.5px);
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .d3-lwrap {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 3px;
+      min-height: 0;
+    }
+    .d3-ticks {
+      width: 6px;
+      background: repeating-linear-gradient(180deg, var(--accent) 0 1.5px, transparent 1.5px 10%);
+      opacity: 0.45;
+    }
+    .d3-ticks.l { background: repeating-linear-gradient(180deg, #94a3b8 0 1.5px, transparent 1.5px 10%); }
+    .d3-btrk {
+      position: relative;
+      width: clamp(11px, 2.3cqw, 18px);
+      background: #080d16;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .d3-bmid { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(255,255,255,0.65); z-index: 3; }
+    .d3-pwr-f { position: absolute; left: 0; right: 0; bottom: 50%; height: 0%; background: linear-gradient(0deg, var(--accent), #facc15); }
+    .d3-chg-f { position: absolute; left: 0; right: 0; top: 50%; height: 0%; background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .d3-rpm-f { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(0deg, var(--accent) 0%, var(--accent) 80%, #ef4444 100%); }
+
+    .d3-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(4px, 1.3cqw, 10px);
+      min-width: 0;
+      min-height: 0;
+    }
+    .d3-pill {
+      font-family: var(--mono);
+      font-weight: 900;
+      padding: 2px 10px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 4px;
+      font-size: clamp(9.5px, 1.9cqw, 15px);
+      white-space: nowrap;
+    }
+    .d3-reticle {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .d3-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .d3-brk { stroke: var(--accent); }
+    .d3-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+    .d3-spd {
+      font-weight: 800;
+      line-height: 0.92;
+      font-size: clamp(42px, 13.5cqw, 114px);
+      text-shadow: 0 0 22px var(--accent-glow);
+    }
+    .hud-viewport.is-portrait .d3-spd { font-size: clamp(48px, 23cqw, 98px); }
+    .d3-unit {
+      font-family: var(--mono);
+      font-size: clamp(9px, 1.7cqw, 13px);
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.16em;
+    }
+    .d3-wave-box {
+      position: relative;
+      width: 100%;
+      height: clamp(32px, 7.5cqw, 46px);
+      flex-shrink: 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      pointer-events: none;
+    }
+    #d3WaveCanvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+    .d3-status {
+      font-family: var(--mono);
+      font-size: clamp(8.5px, 1.65cqw, 12.5px);
+      font-weight: 800;
+      color: var(--sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .d3-status .hi { color: var(--accent); }
+
+    /* =====================================================================
+       3. Fullscreen HUD Floating Touch Overlay (Auto-Hides after 3.5s)
+    ===================================================================== */
+    .fs-overlay {
+      display: none;
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 10010;
+      background: rgba(12, 17, 27, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      border-radius: 15px;
+      padding: 8px 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      max-width: 96vw;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .hud-stage-wrap.is-fullscreen .fs-overlay { display: flex; }
+    .hud-stage-wrap.is-fullscreen .fs-overlay.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .fs-overlay button { min-height: 32px; padding: 5px 8px; font-size: 11px; }
+    .fs-overlay button.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+    .fs-overlay .btn-fs-exit { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.7); color: #fecaca; }
+
+    /* =====================================================================
+       4. 4-Tab Cockpit Panels & Controls
+    ===================================================================== */
+    .tab-pane { display: none; flex-direction: column; gap: 10px; }
+    .tab-pane.active { display: flex; }
+
+    .sec-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+      height: 20px;
+      line-height: 20px;
+      white-space: nowrap;
+    }
+    .sec-ttl { font-size: 11.5px; font-weight: 800; color: var(--sub); }
+    .tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hi);
+      color: var(--sub);
+    }
+    .tag.pop { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .tag.ev  { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+    .tag.cus { background: rgba(168, 85, 247, 0.16); border-color: rgba(168, 85, 247, 0.5); color: #d8b4fe; }
+
+    /* 3:3 Mode Selector + 7th Custom Slot */
+    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .mode-btn {
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 4px;
+      min-height: 54px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--sub);
+    }
+    .mode-btn.full {
+      width: 100%;
+      min-height: 40px;
+      flex-direction: row;
+      justify-content: space-between;
+      padding: 8px 12px;
+      margin-bottom: 0;
+    }
+    .mode-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 0 12px -4px var(--accent-glow);
+    }
+    .m-n { font-size: 11.5px; font-weight: 800; }
+    .m-s { font-size: 9.5px; color: var(--muted); }
+    .mode-btn.active .m-s { color: var(--accent); font-weight: 700; }
+
+    /* Source Switcher & Sliders */
+    .src-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .src-btn { background: var(--surface-2); border-color: var(--border); color: var(--sub); }
+    .src-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+
+    .sl-grp { display: flex; flex-direction: column; gap: 4px; }
+    .sl-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--sub);
+      height: 18px;
+    }
+    .sl-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 800; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 24px;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: #1e293b; }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #070a10;
+      margin-top: -6.5px;
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+    input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: #1e293b; }
+    input[type="range"]::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: var(--accent); border: 3px solid #070a10; }
+
+    .presets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 7px 0 9px; }
+    .pre-btn { min-height: 30px; padding: 0; font-family: var(--mono); font-size: 11px; }
+
+    .seg {
+      display: inline-flex;
+      gap: 3px;
+      background: #070a10;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .seg.full { display: grid; width: 100%; }
+    .seg-btn {
+      min-height: 30px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 10.5px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--sub);
+    }
+    .seg-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+
+    .pedals { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; margin: 9px 0 8px; }
+    .pedal { height: 64px; flex-direction: column; gap: 2px; border-radius: 13px; touch-action: none; }
+    .p-brk { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .p-brk.pressed { background: rgba(239, 68, 68, 0.42); color: #fff; transform: scale(0.96); }
+    .p-acc { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+    .p-acc.pressed { background: var(--accent); color: #05080d; transform: scale(0.96); box-shadow: 0 0 18px var(--accent-glow); }
+    .p-m { font-size: 13.5px; font-weight: 800; }
+    .p-s { font-size: 10px; opacity: 0.85; }
+
+    .paddles { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 6px; }
+    .pad-btn { font-size: 11px; padding: 6px 4px; }
+    .pad-btn.rev {
+      background: linear-gradient(90deg, rgba(249, 115, 22, 0.18), rgba(239, 68, 68, 0.18));
+      border-color: rgba(249, 115, 22, 0.6);
+      color: #fed7aa;
+      touch-action: none;
+    }
+    .pad-btn.rev.pressed { background: #f97316; border-color: #f97316; color: #070a10; }
+
+    /* GPS + G-Sensor Panel */
+    .gps-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hi);
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .gps-banner.lock   { border-color: #38bdf8; color: #7dd3fc; }
+    .gps-banner.tunnel { border-color: #f59e0b; color: #fcd34d; }
+    .gps-banner.ok     { border-color: #22c55e; color: #4ade80; }
+
+    .gps-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+    .gps-cell {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 4px;
+      text-align: center;
+    }
+    .gps-cell .k { font-size: 9.5px; color: var(--muted); }
+    .gps-cell .v { font-family: var(--mono); font-size: 11.5px; font-weight: 800; margin-top: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+    .opt-lbl { font-size: 11.5px; font-weight: 700; color: var(--sub); }
+    .div-line { height: 1px; background: var(--border); margin: 7px 0; }
+
+    /* Popcorn Card (Fixed Height 132px to prevent any layout jump) */
+    .pop-card { min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px; }
+    .pop-card.disabled .pop-body { opacity: 0.34; pointer-events: none; }
+    .pop-pill { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .pop-card.disabled .pop-pill { background: rgba(148, 163, 184, 0.16); color: #94a3b8; }
+    .qpop-row { display: grid; grid-template-columns: repeat(4, 1fr) 1.25fr; gap: 5px; }
+    .qpop-btn { min-height: 32px; padding: 0 3px; font-size: 10.5px; }
+    .qpop-btn.active { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.7); color: #fecaca; }
+
+    /* VU Meter & Custom Sampler */
+    .vu-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 10.5px; color: var(--muted); }
+    .vu-trk { flex: 1; height: 7px; border-radius: 999px; background: #1a2335; overflow: hidden; }
+    .vu-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e 0%, #eab308 75%, #ef4444 100%); }
+
+    .rec-btn.recording { background: rgba(239, 68, 68, 0.28); border-color: #ef4444; color: #fecaca; }
+    .cand-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .cand-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .info-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 11.5px;
+      color: var(--sub);
+      line-height: 1.55;
+    }
+    .info-box strong { color: var(--text); }
+
+    /* =====================================================================
+       5. Fixed Bottom 4-Tab Navigation Bar & Modal / Toast
+    ===================================================================== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 600px;
+      z-index: 45;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+      background: rgba(11, 15, 24, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-hi);
+    }
+    .nav-btn {
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 4px;
+      min-height: 44px;
+      border-radius: 10px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+    .nav-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+    .nav-ico { font-size: 15px; line-height: 1; }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 10020;
+      background: rgba(0, 0, 0, 0.76);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #111827;
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      padding: 16px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .modal-box h3 { margin-bottom: 10px; font-size: 15px; }
+    .modal-box ul { padding-left: 18px; margin-bottom: 12px; color: #cbd5e1; }
+    .modal-box li { margin-bottom: 6px; }
+
+    .toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 10050;
+      background: rgba(15, 22, 35, 0.96);
+      border: 1.5px solid var(--accent);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body data-mode="ev3gt">
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <main class="app">
+    <!-- ===============================================================
+         1. 상단 고정 헤더
+    =============================================================== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-title">
+          ⚡ EV3 가상 배기음 <span class="spec-badge">172 km/h · 7.5s</span>
+        </div>
+        <div id="modeSubtitle" class="brand-sub">EV3 GT · 시내 적극 8단 가상변속</div>
+      </div>
+      <div class="top-acts">
+        <button id="topHudBtn" type="button" class="btn-hud-quick">⛶ HUD</button>
+        <button id="helpBtn" type="button" class="btn-icon" title="사용 가이드">?</button>
+        <button id="powerBtn" type="button" class="btn-pwr">시동 켜기</button>
+      </div>
+    </header>
+
+    <!-- 안드로이드 네이티브 백그라운드 연동 배너 (AndroidBridge 감지 시 자동 표시) -->
+    <div id="androidBar" class="android-bar">
+      <div>
+        <div class="t">📱 안드로이드 백그라운드 엔진 연동됨</div>
+        <div class="d">티맵·네이버지도·화면 꺼짐에서도 GPS와 배기음 유지</div>
+      </div>
+      <button id="bgKeepBtn" type="button" class="pill-bg active">백그라운드 ON</button>
+    </div>
+
+    <!-- ===============================================================
+         2. HUD 디자인 선택 & 제어 바
+    =============================================================== -->
+    <section class="card hud-toolbar" aria-label="HUD 디자인 및 화면 제어">
+      <div class="hud-design-sw" id="hudDesignSw">
+        <button type="button" class="hud-d-btn active" data-design="1">① 퓨어 미니멀</button>
+        <button type="button" class="hud-d-btn" data-design="2">② 모터스포츠</button>
+        <button type="button" class="hud-d-btn" data-design="3">③ 파이터 콕핏</button>
+      </div>
+      <div class="hud-quick-row">
+        <button id="orientBtn" type="button" class="hud-q-btn">↔ 가로 모드</button>
+        <button id="mirrorBtn" type="button" class="hud-q-btn">🪞 반사 OFF</button>
+        <button id="fsBtn" type="button" class="hud-q-btn fs-primary">⛶ 전체화면 HUD</button>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         3. 순수 OLED 블랙(#000000) HUD 스테이지 (3종 완전 분리)
+    =============================================================== -->
+    <section id="hudStageWrap" class="hud-stage-wrap" aria-label="전용 HUD 계기판">
+      <div id="hudViewport" class="hud-viewport is-landscape">
+        <!-- 커스텀 배경 레이어 -->
+        <div class="hud-bg-layer">
+          <img id="hudBgImg" class="hud-bg-media" alt="" />
+          <video id="hudBgVid" class="hud-bg-media" autoplay loop muted playsinline></video>
+          <div id="hudBgScrim" class="hud-bg-scrim"></div>
+        </div>
+
+        <div id="hudMirror" class="hud-mirror">
+          <div id="hudEvent" class="hud-event">🔥 POP!</div>
+
+          <!-- ① 퓨어 미니멀 HUD (#hudDesign1) -->
+          <div id="hudDesign1" class="hud-view active">
+            <div class="d1-rpm-trk"><div id="d1RpmFill" class="d1-rpm-fill"></div></div>
+            <div class="d1-center">
+              <div class="d1-spd-grp">
+                <span id="d1Spd" class="d1-spd-num tabular">0</span>
+                <span class="d1-spd-unit">km/h</span>
+              </div>
+              <div class="d1-info">
+                <div class="d1-gear-row">
+                  <span id="d1Gear" class="d1-gear tabular">1단</span>
+                  <span id="d1Mode" class="d1-mode">EV3 GT</span>
+                </div>
+                <div class="d1-sub mono">
+                  <span id="d1SrcTag" class="d1-gps-tag">SIM</span>
+                  <span id="d1Boost">0.0 bar</span>
+                </div>
+              </div>
+            </div>
+            <div class="d1-energy">
+              <span class="d1-elbl chg">CHG</span>
+              <div class="d1-bipolar">
+                <div class="d1-bmid"></div>
+                <div id="d1ChgFill" class="d1-chg-f"></div>
+                <div id="d1PwrFill" class="d1-pwr-f"></div>
+              </div>
+              <span class="d1-elbl pwr">PWR</span>
+              <span id="d1Eval" class="d1-eval mono">IDLE 0%</span>
+            </div>
+          </div>
+
+          <!-- ② 모터스포츠 텔레메트리 HUD (#hudDesign2) -->
+          <div id="hudDesign2" class="hud-view">
+            <div id="d2LedBar" class="d2-led-bar" aria-hidden="true"></div>
+            <div class="d2-rpm-row">
+              <div id="d2RpmSegs" class="d2-rpm-segs" aria-hidden="true"></div>
+              <span id="d2RpmNum" class="d2-rpm-num mono">1,000 RPM</span>
+            </div>
+            <div class="d2-grid">
+              <div class="d2-cell">
+                <span id="d2Spd" class="d2-spd-num tabular">0</span>
+                <span class="d2-spd-lbl">KM/H</span>
+              </div>
+              <div class="d2-cell d2-gear-cell">
+                <span id="d2Gear" class="d2-gear-num mono">1</span>
+                <span id="d2TransTag" class="d2-gear-tag">DCT</span>
+              </div>
+              <div class="d2-telem">
+                <div class="d2-mcard">
+                  <span class="d2-mk">BOOST</span>
+                  <span id="d2Boost" class="d2-mv mono">0.00 bar</span>
+                </div>
+                <div class="d2-mcard">
+                  <span class="d2-mk">G-FORCE</span>
+                  <span id="d2Gforce" class="d2-mv mono">+0.00 G</span>
+                </div>
+                <div id="d2PopCard" class="d2-mcard">
+                  <span class="d2-mk">POPCORN</span>
+                  <span id="d2PopTxt" class="d2-mv">🔥 READY</span>
+                </div>
+                <div class="d2-mcard">
+                  <span class="d2-mk">MODE</span>
+                  <span id="d2Mode" class="d2-mv" style="color:var(--accent);">EV3 GT</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ③ 파이터 콕핏 HUD (#hudDesign3) -->
+          <div id="hudDesign3" class="hud-view">
+            <div class="d3-rail">
+              <span class="d3-rlbl" style="color:var(--accent);">PWR</span>
+              <div class="d3-lwrap">
+                <div class="d3-ticks l" aria-hidden="true"></div>
+                <div class="d3-btrk">
+                  <div class="d3-bmid"></div>
+                  <div id="d3PwrFill" class="d3-pwr-f"></div>
+                  <div id="d3ChgFill" class="d3-chg-f"></div>
+                </div>
+              </div>
+              <span class="d3-rlbl" style="color:var(--chg);">CHG</span>
+            </div>
+
+            <div class="d3-center">
+              <div id="d3Pill" class="d3-pill">[ 1단 · DCT ]</div>
+              <div class="d3-reticle">
+                <svg class="d3-svg" viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
+                  <g id="d3PitchGrp" transform="translate(0, 0)" opacity="0.34">
+                    <line x1="36" y1="45" x2="100" y2="45" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4" />
+                    <line x1="260" y1="45" x2="324" y2="45" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4" />
+                    <line x1="20" y1="80" x2="86" y2="80" stroke="#ffffff" stroke-width="1.5" />
+                    <line x1="274" y1="80" x2="340" y2="80" stroke="#ffffff" stroke-width="1.5" />
+                    <line x1="36" y1="115" x2="100" y2="115" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4" />
+                    <line x1="260" y1="115" x2="324" y2="115" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4" />
+                  </g>
+                  <path class="d3-brk" d="M 10 32 L 10 10 L 40 10" fill="none" stroke-width="2.5" />
+                  <path class="d3-brk" d="M 320 10 L 350 10 L 350 32" fill="none" stroke-width="2.5" />
+                  <path class="d3-brk" d="M 10 128 L 10 150 L 40 150" fill="none" stroke-width="2.5" />
+                  <path class="d3-brk" d="M 320 150 L 350 150 L 350 128" fill="none" stroke-width="2.5" />
+                </svg>
+                <div class="d3-core">
+                  <span id="d3Spd" class="d3-spd tabular">0</span>
+                  <span class="d3-unit">KM/H</span>
+                </div>
+              </div>
+              <div class="d3-wave-box"><canvas id="d3WaveCanvas"></canvas></div>
+              <div class="d3-status">
+                <span id="d3Mode" class="hi">EV3 GT</span> · <span id="d3Src">SIM</span> · <span id="d3Gforce">+0.00G</span>
+              </div>
+            </div>
+
+            <div class="d3-rail">
+              <span class="d3-rlbl" style="color:var(--accent);">RPM</span>
+              <div class="d3-lwrap">
+                <div class="d3-btrk"><div id="d3RpmFill" class="d3-rpm-f"></div></div>
+                <div class="d3-ticks" aria-hidden="true"></div>
+              </div>
+              <span id="d3RpmK" class="d3-rlbl" style="color:var(--sub);">1.0K</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 전체화면 HUD 3.5초 자동 숨김 플로팅 오버레이 -->
+      <div id="fsOverlay" class="fs-overlay" aria-label="전체화면 HUD 제어">
+        <button type="button" data-fs-d="1">① 미니멀</button>
+        <button type="button" data-fs-d="2">② 레이싱</button>
+        <button type="button" data-fs-d="3">③ 파이터</button>
+        <button type="button" id="fsModeBtn">🔄 모드 전환</button>
+        <button type="button" id="fsOrientBtn">↕ 가로/세로</button>
+        <button type="button" id="fsRotBtn">↻ 90° 회전</button>
+        <button type="button" id="fsMirrorBtn">🪞 반사</button>
+        <button type="button" id="fsVolDn">🔉 -</button>
+        <button type="button" id="fsVolUp">🔊 +</button>
+        <button type="button" id="fsPwrBtn">⚡ 시동</button>
+        <button type="button" id="fsExitBtn" class="btn-fs-exit">✕ 닫기</button>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         TAB 1: 🎮 주행 (Drive)
+    =============================================================== -->
+    <section id="pane-drive" class="tab-pane active">
+      <!-- 3:3 모드 선택 + 7번째 커스텀 엔진 -->
+      <div class="card" id="modePanel">
+        <div class="sec-hd">
+          <span class="sec-ttl">🔥 팝콘 &amp; 8단 변속</span>
+          <span class="tag pop">POPCORN ON</span>
+        </div>
+        <div class="mode-grid">
+          <button type="button" class="mode-btn active" data-mode="ev3gt">
+            <span class="m-n">⚡ EV3 GT</span>
+            <span class="m-s">8단 가상변속</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="supersonic">
+            <span class="m-n">🚀 5N 슈퍼소닉</span>
+            <span class="m-s">전투기 8단</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="ice">
+            <span class="m-n">🔥 내연기관</span>
+            <span class="m-s">아반떼N / M3</span>
+          </button>
+        </div>
+
+        <div class="sec-hd">
+          <span class="sec-ttl">✨ 퓨어 EV / SF 사운드</span>
+          <span class="tag ev">POPCORN OFF</span>
+        </div>
+        <div class="mode-grid">
+          <button type="button" class="mode-btn" data-mode="taycan">
+            <span class="m-n">🛸 타이칸 우주선</span>
+            <span class="m-s">순수 SF 2단</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="stylish">
+            <span class="m-n">✨ 스타일리쉬 SF</span>
+            <span class="m-s">e-ASD 오로라</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="bmw">
+            <span class="m-n">🎻 BMW 아이코닉</span>
+            <span class="m-s">한스 짐머</span>
+          </button>
+        </div>
+
+        <div class="sec-hd">
+          <span class="sec-ttl">🎙️ 커스텀 엔진 샘플러</span>
+          <span class="tag cus">CUSTOM</span>
+        </div>
+        <button type="button" class="mode-btn full" data-mode="custom">
+          <span class="m-n">🎙️ 나만의 커스텀 엔진</span>
+          <span id="customSlotBadge" class="m-s">커스텀 탭에서 등록</span>
+        </button>
+      </div>
+
+      <!-- 주행 소스: 시뮬레이터 vs 실제 GPS + G센서 -->
+      <div class="card">
+        <div class="src-row">
+          <button id="srcSimBtn" type="button" class="src-btn active">🎮 시뮬레이터</button>
+          <button id="srcGpsBtn" type="button" class="src-btn">🛰️ 실제 GPS + G센서</button>
+        </div>
+
+        <!-- 시뮬레이터 조작부 -->
+        <div id="simBox">
+          <div class="sl-grp">
+            <div class="sl-hd">
+              <label for="spdSlider">속도 조절 슬라이더 (0~172 km/h)</label>
+              <span id="slVal" class="sl-val">0 km/h</span>
+            </div>
+            <input id="spdSlider" type="range" min="0" max="172" step="1" value="0" />
+          </div>
+
+          <div id="presetGrid" class="presets">
+            <button type="button" class="pre-btn" data-spd="0">정지</button>
+            <button type="button" class="pre-btn" data-spd="30">30</button>
+            <button type="button" class="pre-btn" data-spd="50">50</button>
+            <button type="button" class="pre-btn" data-spd="70">70</button>
+            <button type="button" class="pre-btn" data-spd="110">110</button>
+            <button type="button" class="pre-btn" data-spd="172">172</button>
+          </div>
+
+          <div class="opt-row">
+            <span class="opt-lbl">회생제동 (페달 오프)</span>
+            <div class="seg" data-seg="regen">
+              <button type="button" class="seg-btn" data-val="0">Lv.0 탄력</button>
+              <button type="button" class="seg-btn" data-val="1">Lv.1 자연</button>
+              <button type="button" class="seg-btn active" data-val="3">Lv.3 원페달</button>
+            </div>
+          </div>
+
+          <div class="pedals">
+            <button id="brkBtn" type="button" class="pedal p-brk">
+              <span class="p-m">🛑 브레이크</span>
+              <span class="p-s">꾹 눌러 감속 (↓)</span>
+            </button>
+            <button id="accBtn" type="button" class="pedal p-acc">
+              <span class="p-m">⚡ 가속 페달</span>
+              <span id="zeroHundredSub" class="p-s">EV3 7.5s 제로백 (Space/↑)</span>
+            </button>
+          </div>
+
+          <div class="paddles">
+            <button id="padDown" type="button" class="pad-btn">◀ - DOWN (Q)</button>
+            <button id="revBtn" type="button" class="pad-btn rev">🔊 정차 REV (R)</button>
+            <button id="padUp" type="button" class="pad-btn">+ UP ▶ (E)</button>
+          </div>
+        </div>
+
+        <!-- 실제 GPS + G센서 하이브리드 조작부 -->
+        <div id="gpsBox" class="hide">
+          <div id="gpsBanner" class="gps-banner">
+            <span id="gpsStatusTxt">GPS 대기 중 — 시작 버튼을 누르세요</span>
+            <span id="gpsSrcBadge" class="tag">WEB</span>
+          </div>
+
+          <div class="gps-grid-4">
+            <div class="gps-cell"><div class="k">원시 GPS</div><div id="gpsRawVal" class="v">0.0</div></div>
+            <div class="gps-cell"><div class="k">필터 속도</div><div id="gpsFiltVal" class="v">0.0</div></div>
+            <div class="gps-cell"><div class="k">전후 G값</div><div id="gpsGVal" class="v">+0.00G</div></div>
+            <div class="gps-cell"><div class="k">정확도</div><div id="gpsAccVal" class="v">-- m</div></div>
+          </div>
+
+          <button id="gpsToggleBtn" type="button" style="width:100%; border-color:var(--accent); margin-bottom:7px;">🛰️ GPS 수신 시작</button>
+
+          <div class="grid-3" style="margin-bottom:8px;">
+            <button id="benchCruiseBtn" type="button" style="font-size:10.5px; padding:6px 3px;">〰️ 정속 흔들림</button>
+            <button id="benchTunnelBtn" type="button" style="font-size:10.5px; padding:6px 3px;">🚇 터널 진입</button>
+            <button id="benchGAccelBtn" type="button" style="font-size:10.5px; padding:6px 3px;">⚡ G센서 급가속</button>
+          </div>
+
+          <div class="div-line"></div>
+          <div class="opt-row">
+            <span class="opt-lbl">G센서 하이브리드</span>
+            <div class="seg" data-seg="gHybrid">
+              <button type="button" class="seg-btn active" data-val="on">ON</button>
+              <button type="button" class="seg-btn" data-val="off">OFF</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-lbl">거치 방향</span>
+            <div class="seg" data-seg="mountDir">
+              <button type="button" class="seg-btn active" data-val="vertical">📱 세로</button>
+              <button type="button" class="seg-btn" data-val="flat">📐 평면</button>
+              <button type="button" class="seg-btn" data-val="auto">🤖 자동학습</button>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:6px;">
+            <button id="gZeroBtn" type="button">🎯 정지 영점 보정</button>
+            <button id="gInvBtn" type="button">🔄 방향: 정방향</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         TAB 2: 🎛️ 사운드 (Sound)
+    =============================================================== -->
+    <section id="pane-sound" class="tab-pane">
+      <!-- 모드 세부 옵션 & 변속기 -->
+      <div class="card">
+        <div class="sec-hd">
+          <span class="sec-ttl">⚙️ 모드 세부 설정 &amp; 변속기</span>
+          <span id="soundModeBadge" class="tag">EV3 GT</span>
+        </div>
+
+        <div id="modeSubToggles" class="seg full" style="grid-template-columns:1fr 1fr; margin-bottom:8px;"></div>
+
+        <div class="sl-grp" style="margin-bottom:8px;">
+          <div class="sl-hd">
+            <label id="charLbl" for="charSlider">⚡ 변속 타격감</label>
+            <span id="charVal" class="sl-val">75%</span>
+          </div>
+          <input id="charSlider" type="range" min="0" max="100" step="1" value="75" />
+        </div>
+
+        <div class="div-line"></div>
+        <div class="opt-row">
+          <span class="opt-lbl">변속기 성향 (고속 킥다운)</span>
+          <div class="seg" data-seg="transType">
+            <button type="button" class="seg-btn active" data-val="dct">DCT 직결·레브매칭</button>
+            <button type="button" class="seg-btn" data-val="auto">Automatic 부드럽게</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 과급기 (터보 / 슈퍼차저) -->
+      <div class="card">
+        <div class="sec-hd">
+          <span class="sec-ttl">🌀 과급기 (터보 / 슈퍼차저)</span>
+          <span id="boostBadge" class="tag mono">0.0 bar</span>
+        </div>
+        <div class="opt-row">
+          <span class="opt-lbl">과급기 선택</span>
+          <div class="seg" data-seg="fiType">
+            <button type="button" class="seg-btn active" data-val="off">OFF</button>
+            <button type="button" class="seg-btn" data-val="turbo">터보차저</button>
+            <button type="button" class="seg-btn" data-val="super">슈퍼차저</button>
+          </div>
+        </div>
+        <div id="bovRow" class="opt-row hide">
+          <span class="opt-lbl">터보 블로우오프 음색</span>
+          <div class="seg" data-seg="bovStyle">
+            <button type="button" class="seg-btn active" data-val="whoosh">💨 푸슉</button>
+            <button type="button" class="seg-btn" data-val="flutter">🐦 스투투투</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 팝콘 엔진 (고정 높이 132px, 퓨어 EV 3종 자동 차단) -->
+      <div id="popCard" class="card pop-card">
+        <div class="sec-hd" style="margin-bottom:0;">
+          <span class="sec-ttl">🔥 다운시프트 팝콘 (랜덤 4패턴)</span>
+          <span id="popPill" class="pop-pill">지원 모드</span>
+        </div>
+        <div class="pop-body">
+          <div class="sl-grp" style="margin-bottom:6px;">
+            <div class="sl-hd">
+              <label for="popSlider">팝콘 음량 (최대 300%)</label>
+              <span id="popVal" class="sl-val">180%</span>
+            </div>
+            <input id="popSlider" type="range" min="0" max="300" step="10" value="180" />
+          </div>
+          <div id="qpopRow" class="qpop-row">
+            <button type="button" class="qpop-btn" data-pop="0">OFF</button>
+            <button type="button" class="qpop-btn" data-pop="100">100%</button>
+            <button type="button" class="qpop-btn" data-pop="200">200%</button>
+            <button type="button" class="qpop-btn" data-pop="300">300%</button>
+            <button id="popTestBtn" type="button" class="qpop-btn" style="border-color:rgba(249,115,22,0.6);color:#fdba74;">🔥 테스트(P)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 독립 멀티채널 오디오 믹서 -->
+      <div class="card">
+        <div class="sec-hd">
+          <span class="sec-ttl">🎚️ 독립 오디오 믹서</span>
+          <span class="tag" style="color:#4ade80;border-color:rgba(34,197,94,0.45);">⚖️ 자동 밸런싱</span>
+        </div>
+
+        <div class="sl-grp">
+          <div class="sl-hd"><label for="volSlider">🔊 전체 마스터 볼륨 (최대 150%)</label><span id="volVal" class="sl-val">100%</span></div>
+          <input id="volSlider" type="range" min="0" max="150" step="1" value="100" />
+        </div>
+        <div class="div-line"></div>
+        <div class="sl-grp">
+          <div class="sl-hd"><label for="engSlider">🏎️ 엔진 / 배기음 볼륨</label><span id="engVal" class="sl-val">100%</span></div>
+          <input id="engSlider" type="range" min="0" max="150" step="1" value="100" />
+        </div>
+        <div class="div-line"></div>
+        <div class="sl-grp">
+          <div class="sl-hd"><label for="fiSlider">🌀 터보 / 슈퍼차저 볼륨</label><span id="fiVal" class="sl-val">100%</span></div>
+          <input id="fiSlider" type="range" min="0" max="150" step="1" value="100" />
+        </div>
+        <div class="div-line"></div>
+        <div class="sl-grp">
+          <div class="sl-hd"><label for="bassSlider">🥁 저음 부스트 (-6 ~ +14 dB)</label><span id="bassVal" class="sl-val">+6 dB</span></div>
+          <input id="bassSlider" type="range" min="-6" max="14" step="1" value="6" />
+        </div>
+
+        <div class="vu-row">
+          <span>VU LEVEL</span>
+          <div class="vu-trk"><div id="vuFill" class="vu-fill"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         TAB 3: 🎙️ 커스텀 (Custom Engine Sampler Studio)
+    =============================================================== -->
+    <section id="pane-custom" class="tab-pane">
+      <div class="card">
+        <div class="sec-hd">
+          <span class="sec-ttl">🎙️ 커스텀 엔진 샘플러 스튜디오</span>
+          <span id="customStatusPill" class="tag cus">미등록</span>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:7px;">
+          <button id="loadEngFileBtn" type="button">📂 엔진 파일 (WAV/MP3)</button>
+          <button id="recEngBtn" type="button" class="rec-btn">🎤 엔진 직접 녹음 (4초)</button>
+          <button id="loadPopFileBtn" type="button">💥 팝콘 파일 불러오기</button>
+          <button id="recPopBtn" type="button" class="rec-btn">🎤 팝콘 녹음 (1.5초)</button>
+        </div>
+        <div class="grid-2">
+          <button id="analyzeBtn" type="button" style="border-color:var(--accent);">🔍 긴 녹음 자동 구간 분석</button>
+          <button id="clearCustomBtn" type="button">🗑️ 로컬 저장 삭제</button>
+        </div>
+
+        <input id="engFileIn" type="file" accept="audio/*" class="hide" />
+        <input id="popFileIn" type="file" accept="audio/*" class="hide" />
+
+        <div id="customDesc" class="info-box" style="margin-top:8px;">
+          엔진 파일이나 녹음을 등록하면 <strong>IndexedDB (EV3ExhaustV5DB)</strong>에 영구 저장되며, <strong>주행 탭 → 나만의 커스텀 엔진</strong> 선택 시 RPM에 맞춰 피치가 변조됩니다.
+        </div>
+        <div id="candList" class="cand-list"></div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         TAB 4: ⚙️ 설정 (Settings)
+    =============================================================== -->
+    <section id="pane-settings" class="tab-pane">
+      <div class="card">
+        <div class="sec-hd">
+          <span class="sec-ttl">🖼️ HUD &amp; 커스텀 배경 설정</span>
+          <span class="tag">IndexedDB 저장</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button id="pickBgBtn" type="button" style="border-color:var(--accent);">📁 배경 사진/영상 선택</button>
+          <button id="resetBgBtn" type="button">🔄 기본 OLED 블랙 복원</button>
+        </div>
+        <input id="bgFileIn" type="file" accept="image/*,video/*" class="hide" />
+        <div class="sl-grp">
+          <div class="sl-hd">
+            <label for="bgDimSlider">🌑 배경 어둡기 (숫자 가독성 보호)</label>
+            <span id="bgDimVal" class="sl-val">56%</span>
+          </div>
+          <input id="bgDimSlider" type="range" min="15" max="88" step="1" value="56" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-hd">
+          <span class="sec-ttl">🛰️ GPS 실주행 안정화 &amp; 단축키</span>
+        </div>
+        <div class="info-box">
+          <p><strong>GPS 안정화 파이프라인:</strong> 정밀도 ≤35m 게이트 · 2.5 km/h 저속 노이즈 컷 · 3점 중앙값 필터 · ±1.8 km/h 정속 LOCK · &gt;3.0초 터널 자동 감쇠(팝콘 오작동 차단) · G센서 하이브리드(±0.25 m/s² 진동 컷, ±8 km/h 제한).</p>
+          <p style="margin-top:6px;"><strong>PC 키보드 단축키:</strong> <strong>Space / ↑</strong> 가속 · <strong>↓</strong> 브레이크 · <strong>Q / E</strong> 패들 쉬프트 · <strong>P</strong> 팝콘 테스트 · <strong>R</strong> 정차 REV(레브리미터) · <strong>1 / 2 / 3</strong> HUD 디자인 전환 · <strong>F</strong> 전체화면 HUD.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 하단 4탭 네비게이션 -->
+  <nav id="bottomNav" class="bottom-nav" aria-label="하단 탭 메뉴">
+    <button type="button" class="nav-btn active" data-tab="drive"><span class="nav-ico">🎮</span><span>주행</span></button>
+    <button type="button" class="nav-btn" data-tab="sound"><span class="nav-ico">🎛️</span><span>사운드</span></button>
+    <button type="button" class="nav-btn" data-tab="custom"><span class="nav-ico">🎙️</span><span>커스텀</span></button>
+    <button type="button" class="nav-btn" data-tab="settings"><span class="nav-ico">⚙️</span><span>설정</span></button>
+  </nav>
+
+  <!-- 도움말 모달 -->
+  <div id="helpModal" class="modal-bg">
+    <div class="modal-box">
+      <h3>🚗 EV3 가상 배기음 Pro v5 사용 가이드</h3>
+      <ul>
+        <li><strong>노래와 동시 재생 (갤럭시):</strong> Galaxy Store에서 <b>Sound Assistant</b> → <b>멀티 사운드</b>에서 이 앱(또는 크롬)을 허용하면 유튜브 뮤직·멜론과 배기음을 동시에 켜고 각 볼륨 비율까지 조절할 수 있습니다.</li>
+        <li><strong>전체화면 HUD:</strong> 상단 <b>⛶ 전체화면 HUD</b>를 누르면 순수 OLED 블랙 화면으로 전환됩니다. 화면을 한 번 터치하면 3.5초간 제어 바가 나타납니다.</li>
+        <li><strong>안드로이드 배터리 최적화 예외:</strong> 장시간 내비게이션 뒤에서 실행 시 끊김 방지를 위해 앱 정보 → 배터리 → <b>제한 없음</b> 설정을 권장합니다.</li>
+      </ul>
+      <div class="grid-2">
+        <button id="openSettingsBtn" type="button" class="hide">⚙️ 앱 배터리 설정</button>
+        <button id="closeHelpBtn" type="button" style="grid-column: 1 / -1; border-color:var(--accent); color:var(--accent);">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. Constants, Mode Config & Gear Hysteresis Tables
+      // =====================================================================
+      const MAX_SPD = 172;
+      const IS_ANDROID = !!(window.AndroidBridge && typeof window.AndroidBridge.isAndroidApp === 'function');
+      const $ = (id) => document.getElementById(id);
+      const clamp = (v, lo, hi) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
+      };
+
+      const MODE_KEYS = ['ev3gt', 'supersonic', 'ice', 'taycan', 'stylish', 'bmw', 'custom'];
+      const MODES = {
+        ev3gt: {
+          name: 'EV3 GT', sub: 'EV3 GT · 시내 적극 8단 가상변속', popcorn: true, hasGears: true, trim: 0.88,
+          charLbl: '⚡ 변속 타격감',
+          toggles: [{ k: 'gearStyle', v: 'short', l: '시내 숏기어 (적극)' }, { k: 'gearStyle', v: 'long', l: '고속 롱기어' }]
+        },
+        supersonic: {
+          name: '5N 슈퍼소닉', sub: '5N 슈퍼소닉 · 쌍발 전투기 + 소닉붐', popcorn: true, hasGears: true, trim: 0.82,
+          charLbl: '🔥 애프터버너 강도',
+          toggles: [{ k: 'gearStyle', v: 'short', l: '시내 숏기어' }, { k: 'gearStyle', v: 'long', l: '고속 롱기어' }]
+        },
+        ice: {
+          name: '내연기관', sub: '내연기관 · 아반떼 N / BMW M3', popcorn: true, hasGears: true, trim: 0.86,
+          charLbl: '🔥 배기 거칠기 / 터보',
+          toggles: [{ k: 'iceModel', v: 'avanteN', l: '아반떼 N (I4 2.0T)' }, { k: 'iceModel', v: 'bmwM3', l: 'BMW M3 (I6 3.0T)' }]
+        },
+        taycan: {
+          name: '타이칸 우주선', sub: '타이칸 · 순수 SF 우주선 + 2단 변속', popcorn: false, hasGears: false, trim: 1.15,
+          charLbl: '🛸 우주선 공명 / 워프',
+          toggles: [{ k: 'taycan2', v: 'on', l: '2단 변속 ON (78↑/62↓)' }, { k: 'taycan2', v: 'off', l: '단일 기어' }]
+        },
+        stylish: {
+          name: '스타일리쉬 SF', sub: '스타일리쉬 SF · 기아 e-ASD 오로라 화음', popcorn: false, hasGears: false, trim: 1.10,
+          charLbl: '✨ SF 공간감 / 딜레이',
+          toggles: [{ k: 'sfChord', v: 'aurora', l: '오로라 화음' }, { k: 'sfChord', v: 'deep', l: '딥 앰비언트' }]
+        },
+        bmw: {
+          name: 'BMW 아이코닉', sub: 'BMW IconicSounds · 한스 짐머 시네마틱', popcorn: false, hasGears: false, trim: 1.06,
+          charLbl: '🎻 시네마틱 웅장함',
+          toggles: [{ k: 'bmwStyle', v: 'expressive', l: 'Expressive (우아)' }, { k: 'bmwStyle', v: 'sport', l: 'Sport (브라스)' }]
+        },
+        custom: {
+          name: '커스텀 엔진', sub: '나만의 커스텀 엔진 샘플러 (RPM 피치 연동)', popcorn: true, hasGears: true, trim: 1.0,
+          charLbl: '🎙️ 샘플 피치 변조 폭',
+          toggles: [{ k: 'gearStyle', v: 'short', l: '시내 숏기어' }, { k: 'gearStyle', v: 'long', l: '고속 롱기어' }]
+        }
+      };
+
+      const GEARS = {
+        short: [
+          { up: 24, dn: 0,   r: 190 },
+          { up: 42, dn: 18,  r: 128 },
+          { up: 62, dn: 34,  r: 92 },
+          { up: 82, dn: 50,  r: 70 },
+          { up: 104, dn: 66, r: 55 },
+          { up: 126, dn: 84, r: 44 },
+          { up: 150, dn: 104,r: 36 },
+          { up: 999, dn: 124,r: 30 }
+        ],
+        long: [
+          { up: 35, dn: 0,   r: 152 },
+          { up: 62, dn: 28,  r: 104 },
+          { up: 88, dn: 50,  r: 76 },
+          { up: 112, dn: 72, r: 58 },
+          { up: 134, dn: 92, r: 46 },
+          { up: 154, dn: 110,r: 38 },
+          { up: 166, dn: 126,r: 32 },
+          { up: 999, dn: 138,r: 27 }
+        ]
+      };
+
+      // =====================================================================
+      // 2. IndexedDB (EV3ExhaustV5DB) for Custom Audio & Background Persistence
+      // =====================================================================
+      const IDB_NAME = 'EV3ExhaustV5DB';
+      const IDB_STORE = 'assets';
+      function openDB() {
+        return new Promise((res, rej) => {
+          try {
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+            };
+            req.onsuccess = () => res(req.result);
+            req.onerror = () => rej(req.error);
+          } catch (e) { rej(e); }
+        });
+      }
+      async function saveAsset(key, blob) {
+        try {
+          const db = await openDB();
+          return new Promise((res) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(blob, key);
+            tx.oncomplete = () => res(true);
+            tx.onerror = () => res(false);
+          });
+        } catch (e) { return false; }
+      }
+      async function loadAsset(key) {
+        try {
+          const db = await openDB();
+          return new Promise((res) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => res(req.result || null);
+            req.onerror = () => res(null);
+          });
+        } catch (e) { return null; }
+      }
+      async function deleteAsset(key) {
+        try {
+          const db = await openDB();
+          db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).delete(key);
+        } catch (e) {}
+      }
+
+      // =====================================================================
+      // 3. Real-Time Web Audio API Synthesizer + Forced Induction + Sampler
+      // =====================================================================
+      const audio = {
+        ctx: null,
+        on: false,
+        wBuf: null,
+        pBuf: null,
+        oscs: [],
+        oscGains: [],
+        rawEngineBuf: null,
+        engineLoopBuf: null,
+        customPopBuf: null,
+        customSrc: null
+      };
+
+      function makeCurve(amt) {
+        const n = 512, c = new Float32Array(n), deg = Math.PI / 180;
+        for (let i = 0; i < n; i++) {
+          const x = (i * 2) / n - 1;
+          c[i] = ((3 + amt) * x * 20 * deg) / (Math.PI + amt * Math.abs(x));
+        }
+        return c;
+      }
+
+      function makeNoise(ctx, sec, pink) {
+        const len = Math.floor(ctx.sampleRate * sec);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          if (!pink) d[i] = w;
+          else {
+            b0 = 0.997 * b0 + w * 0.029;
+            b1 = 0.985 * b1 + w * 0.032;
+            b2 = 0.950 * b2 + w * 0.048;
+            d[i] = (b0 + b1 + b2 + w * 0.16) * 0.58;
+          }
+        }
+        return buf;
+      }
+
+      function setP(param, val, now, tau, min = 0.0001, max = 18000) {
+        try { if (param) param.setTargetAtTime(clamp(val, min, max), now, clamp(tau, 0.005, 1)); } catch (e) {}
+      }
+
+      async function ensureAudioCtx() {
+        try {
+          if (!audio.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            const ctx = new AC();
+            audio.ctx = ctx;
+            audio.wBuf = makeNoise(ctx, 1.0, false);
+            audio.pBuf = makeNoise(ctx, 1.5, true);
+
+            // Master chain: [engine + custom + fi + pop] -> bass -> limiter -> master -> analyser -> dest
+            audio.modeTrim = ctx.createGain();
+            audio.engGain = ctx.createGain();
+            audio.subCut = ctx.createBiquadFilter();
+            audio.subCut.type = 'highpass';
+            audio.subCut.frequency.value = 28;
+
+            audio.autoComp = ctx.createDynamicsCompressor();
+            audio.autoComp.threshold.value = -16;
+            audio.autoComp.knee.value = 12;
+            audio.autoComp.ratio.value = 4.5;
+            audio.autoComp.attack.value = 0.008;
+            audio.autoComp.release.value = 0.15;
+
+            audio.duck = ctx.createGain();
+            audio.duck.gain.value = 1.0;
+
+            audio.mixBus = ctx.createGain();
+            audio.bass = ctx.createBiquadFilter();
+            audio.bass.type = 'lowshelf';
+            audio.bass.frequency.value = 115;
+            audio.bass.gain.value = state.bassDb;
+
+            audio.limiter = ctx.createDynamicsCompressor();
+            audio.limiter.threshold.value = -1.5;
+            audio.limiter.knee.value = 2;
+            audio.limiter.ratio.value = 20;
+            audio.limiter.attack.value = 0.002;
+            audio.limiter.release.value = 0.08;
+
+            audio.master = ctx.createGain();
+            audio.master.gain.value = 0.0001;
+
+            audio.analyser = ctx.createAnalyser();
+            audio.analyser.fftSize = 256;
+            audio.analyser.smoothingTimeConstant = 0.8;
+            audio.timeData = new Uint8Array(audio.analyser.frequencyBinCount);
+
+            // Popcorn bus
+            audio.popBus = ctx.createGain();
+            audio.popShaper = ctx.createWaveShaper();
+            audio.popShaper.curve = makeCurve(42);
+            audio.popGain = ctx.createGain();
+            audio.popBus.connect(audio.popShaper);
+            audio.popShaper.connect(audio.popGain);
+            audio.popGain.connect(audio.mixBus);
+
+            // Forced Induction bus
+            audio.fiBus = ctx.createGain();
+            audio.fiBus.gain.value = state.fiVol;
+            audio.fiBus.connect(audio.mixBus);
+
+            audio.fiOsc = ctx.createOscillator();
+            audio.fiOsc.type = 'sine';
+            audio.fiFlt = ctx.createBiquadFilter();
+            audio.fiFlt.type = 'bandpass';
+            audio.fiFlt.Q.value = 4.5;
+            audio.fiOscG = ctx.createGain();
+            audio.fiOscG.gain.value = 0.0001;
+            audio.fiOsc.connect(audio.fiFlt);
+            audio.fiFlt.connect(audio.fiOscG);
+            audio.fiOscG.connect(audio.fiBus);
+            audio.fiOsc.start();
+
+            // Custom sampler gain
+            audio.customGain = ctx.createGain();
+            audio.customGain.gain.value = 0.9;
+            audio.customGain.connect(audio.engGain);
+
+            // Main synth path
+            audio.mainFlt = ctx.createBiquadFilter();
+            audio.mainFlt.type = 'lowpass';
+            audio.mainFlt.frequency.value = 420;
+            audio.shaper = ctx.createWaveShaper();
+            audio.shaper.curve = makeCurve(12);
+
+            audio.ambDly = ctx.createDelay(0.4);
+            audio.ambDly.delayTime.value = 0.07;
+            audio.ambFb = ctx.createGain();
+            audio.ambFb.gain.value = 0.28;
+            audio.ambWet = ctx.createGain();
+            audio.ambWet.gain.value = 0;
+            audio.ambDly.connect(audio.ambFb);
+            audio.ambFb.connect(audio.ambDly);
+            audio.ambDly.connect(audio.ambWet);
+
+            audio.whine = ctx.createOscillator();
+            audio.whine.type = 'sine';
+            audio.whineFlt = ctx.createBiquadFilter();
+            audio.whineFlt.type = 'bandpass';
+            audio.whineG = ctx.createGain();
+            audio.whineG.gain.value = 0;
+            audio.whine.connect(audio.whineFlt);
+            audio.whineFlt.connect(audio.whineG);
+            audio.whineG.connect(audio.modeTrim);
+
+            audio.airSrc = ctx.createBufferSource();
+            audio.airSrc.buffer = audio.pBuf;
+            audio.airSrc.loop = true;
+            audio.airFlt = ctx.createBiquadFilter();
+            audio.airFlt.type = 'bandpass';
+            audio.airG = ctx.createGain();
+            audio.airG.gain.value = 0;
+            audio.airSrc.connect(audio.airFlt);
+            audio.airFlt.connect(audio.airG);
+            audio.airG.connect(audio.modeTrim);
+
+            for (let i = 0; i < 6; i++) {
+              const o = ctx.createOscillator();
+              const g = ctx.createGain();
+              g.gain.value = 0.005;
+              o.connect(g);
+              g.connect(audio.mainFlt);
+              o.start();
+              audio.oscs.push(o);
+              audio.oscGains.push(g);
+            }
+            audio.whine.start();
+            audio.airSrc.start();
+
+            audio.mainFlt.connect(audio.shaper);
+            audio.mainFlt.connect(audio.ambDly);
+            audio.shaper.connect(audio.modeTrim);
+            audio.ambWet.connect(audio.modeTrim);
+
+            audio.modeTrim.connect(audio.engGain);
+            audio.engGain.connect(audio.subCut);
+            audio.subCut.connect(audio.autoComp);
+            audio.autoComp.connect(audio.duck);
+            audio.duck.connect(audio.mixBus);
+            audio.mixBus.connect(audio.bass);
+            audio.bass.connect(audio.limiter);
+            audio.limiter.connect(audio.master);
+            audio.master.connect(audio.analyser);
+            audio.analyser.connect(ctx.destination);
+          }
+          if (audio.ctx.state === 'suspended') await audio.ctx.resume();
+          return true;
+        } catch (e) { return false; }
+      }
+
+      function stopCustomLoop() {
+        try {
+          if (audio.customSrc) { audio.customSrc.stop(); audio.customSrc.disconnect(); audio.customSrc = null; }
+        } catch (e) {}
+      }
+
+      function startCustomLoop() {
+        if (!audio.ctx || !audio.on || !audio.engineLoopBuf) return;
+        stopCustomLoop();
+        try {
+          const s = audio.ctx.createBufferSource();
+          s.buffer = audio.engineLoopBuf;
+          s.loop = true;
+          s.connect(audio.customGain);
+          s.start();
+          audio.customSrc = s;
+        } catch (e) {}
+      }
+
+      function applyAudioMode() {
+        if (!audio.ctx) return;
+        const now = audio.ctx.currentTime;
+        const m = state.mode;
+        const useCustomBuf = m === 'custom' && !!audio.engineLoopBuf;
+        setP(audio.modeTrim.gain, useCustomBuf ? 0.0001 : MODES[m].trim, now, 0.04, 0.0001, 2.0);
+        if (useCustomBuf && audio.on) startCustomLoop(); else stopCustomLoop();
+
+        if (m === 'ev3gt' || m === 'custom') {
+          ['triangle', 'sawtooth', 'sawtooth', 'triangle', 'sine', 'sine'].forEach((t, i) => (audio.oscs[i].type = t));
+          audio.shaper.curve = makeCurve(16);
+        } else if (m === 'supersonic') {
+          ['triangle', 'sine', 'triangle', 'sawtooth', 'sine', 'sine'].forEach((t, i) => (audio.oscs[i].type = t));
+          audio.shaper.curve = makeCurve(14);
+        } else if (m === 'ice') {
+          ['sawtooth', 'sawtooth', 'triangle', 'sawtooth', 'sine', 'sine'].forEach((t, i) => (audio.oscs[i].type = t));
+          audio.shaper.curve = makeCurve(state.opts.iceModel === 'avanteN' ? 28 : 18);
+        } else if (m === 'taycan') {
+          // Pure smooth sine/triangle spaceship SF (no harsh sawtooth)
+          ['sine', 'sine', 'triangle', 'sine', 'triangle', 'sine'].forEach((t, i) => (audio.oscs[i].type = t));
+          audio.shaper.curve = makeCurve(0.2);
+        } else if (m === 'stylish') {
+          ['sine', 'triangle', 'sine', 'sine', 'triangle', 'sine'].forEach((t, i) => (audio.oscs[i].type = t));
+          audio.shaper.curve = makeCurve(1.0);
+        } else {
+          ['sine', 'triangle', 'triangle', 'sawtooth', 'sine', 'sine'].forEach((t, i) => (audio.oscs[i].type = t));
+          audio.shaper.curve = makeCurve(7);
+        }
+      }
+
+      function triggerBov(boost) {
+        if (!audio.ctx || !audio.on || !audio.wBuf) return;
+        const b = clamp(boost, 0.25, 1.8);
+        const ctx = audio.ctx, now = ctx.currentTime;
+        try {
+          if (state.bovStyle === 'flutter') {
+            const cnt = Math.max(3, Math.min(6, Math.round(2.5 + b * 2.2)));
+            for (let i = 0; i < cnt; i++) {
+              const t = now + i * 0.068;
+              const n = ctx.createBufferSource(); n.buffer = audio.wBuf;
+              const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 5.0;
+              const f0 = 2800 - i * 240;
+              bp.frequency.setValueAtTime(clamp(f0, 700, 4200), t);
+              bp.frequency.exponentialRampToValueAtTime(clamp(f0 * 0.55, 450, 2800), t + 0.055);
+              const g = ctx.createGain();
+              g.gain.setValueAtTime(0.001, t);
+              g.gain.linearRampToValueAtTime(clamp(0.32 * b * (1 - i * 0.14), 0.05, 0.7), t + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+              n.connect(bp); bp.connect(g); g.connect(audio.fiBus);
+              n.start(t); n.stop(t + 0.065);
+            }
+            showHudEvent('🐦 스투투투! (' + b.toFixed(1) + 'bar)', 'bov');
+          } else {
+            const n = ctx.createBufferSource(); n.buffer = audio.wBuf;
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.8;
+            bp.frequency.setValueAtTime(3400, now);
+            bp.frequency.exponentialRampToValueAtTime(980, now + 0.25);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(clamp(0.32 * b, 0.08, 0.72), now + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            n.connect(bp); bp.connect(g); g.connect(audio.fiBus);
+            n.start(now); n.stop(now + 0.30);
+            showHudEvent('💨 푸슉! (' + b.toFixed(1) + 'bar)', 'bov');
+          }
+        } catch (e) {}
+      }
+
+      function triggerPopcorn(force = false) {
+        // Strictly blocked on Pure EV / SF modes
+        if (!MODES[state.mode].popcorn) return false;
+        if (!audio.ctx || !audio.on) return false;
+        if (state.popVol <= 0.01 && !force) return false;
+        const nowMs = performance.now();
+        if (nowMs - state.lastPopMs < 170) return false;
+        state.lastPopMs = nowMs;
+
+        const ctx = audio.ctx, now = ctx.currentTime;
+        const scale = Math.max(0.25, state.popVol);
+        audio.popGain.gain.setValueAtTime(clamp(scale * 1.1, 0.01, 3.8), now);
+
+        try {
+          if (state.mode === 'custom' && audio.customPopBuf) {
+            const cnt = 1 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < cnt; i++) {
+              const s = ctx.createBufferSource();
+              s.buffer = audio.customPopBuf;
+              s.playbackRate.value = 0.92 + Math.random() * 0.16;
+              s.connect(audio.popBus);
+              s.start(now + i * (0.08 + Math.random() * 0.08));
+            }
+            showHudEvent('🔥 CUSTOM POP x' + cnt + '!', '');
+            return true;
+          }
+
+          const roll = Math.random();
+          const shots = [];
+          let tag = '🔥 POP!';
+          if (roll < 0.25) {
+            tag = '💥 SINGLE BANG!';
+            shots.push({ d: 0.01, a: 1.15, p: 0.9 + Math.random() * 0.2 });
+          } else if (roll < 0.50) {
+            tag = '🔥 DOUBLE POP!';
+            shots.push({ d: 0.01, a: 1.05, p: 0.92 + Math.random() * 0.16 });
+            shots.push({ d: 0.09 + Math.random() * 0.05, a: 0.95, p: 0.86 + Math.random() * 0.28 });
+          } else if (roll < 0.85) {
+            const cnt = 3 + Math.floor(Math.random() * 5);
+            tag = '🔥 CRACKLE x' + cnt + '!';
+            let t = 0.01;
+            for (let i = 0; i < cnt; i++) {
+              shots.push({ d: t, a: i === 0 ? 1.05 : 0.65 + Math.random() * 0.35, p: 0.85 + Math.random() * 0.3 });
+              t += 0.055 + Math.random() * 0.08;
+            }
+          } else {
+            tag = '🔥 AFTER-POP!';
+            shots.push({ d: 0.01, a: 0.95, p: 0.95 });
+            shots.push({ d: 0.28 + Math.random() * 0.12, a: 1.15, p: 0.88 + Math.random() * 0.24 });
+          }
+
+          const isJet = state.mode === 'supersonic';
+          const isM3 = state.mode === 'ice' && state.opts.iceModel === 'bmwM3';
+
+          shots.forEach((s) => {
+            const t = now + s.d;
+            audio.duck.gain.setValueAtTime(1.0, t);
+            audio.duck.gain.linearRampToValueAtTime(0.55, t + 0.008);
+            audio.duck.gain.linearRampToValueAtTime(1.0, t + 0.05);
+
+            const o = ctx.createOscillator(), og = ctx.createGain();
+            o.type = isM3 ? 'sine' : (state.mode === 'ice' ? 'sawtooth' : 'triangle');
+            o.frequency.setValueAtTime((isM3 ? 80 : 125) * s.p, t);
+            o.frequency.exponentialRampToValueAtTime(36, t + 0.075);
+            og.gain.setValueAtTime(clamp(s.a * 0.9, 0.01, 2.0), t);
+            og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+            o.connect(og); og.connect(audio.popBus);
+            o.start(t); o.stop(t + 0.1);
+
+            const n = ctx.createBufferSource();
+            n.buffer = (isM3 || isJet) ? audio.pBuf : audio.wBuf;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = (isM3 ? 520 : (isJet ? 950 : 1850)) * s.p;
+            bp.Q.value = isJet ? 1.4 : 2.2;
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(clamp(s.a * 1.05, 0.01, 2.2), t);
+            ng.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+            n.connect(bp); bp.connect(ng); ng.connect(audio.popBus);
+            n.start(t); n.stop(t + 0.075);
+          });
+
+          showHudEvent(tag, isJet ? 'sonic' : '');
+          return true;
+        } catch (e) { return false; }
+      }
+
+      function triggerShiftFx(isUp) {
+        if (!audio.ctx || !audio.on) return;
+        const ctx = audio.ctx, now = ctx.currentTime;
+        const isDct = state.transType === 'dct';
+        try {
+          if (state.mode === 'supersonic' && isUp) {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(145, now);
+            o.frequency.exponentialRampToValueAtTime(32, now + 0.2);
+            g.gain.setValueAtTime(0.65, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            o.connect(g); g.connect(audio.popBus);
+            o.start(now); o.stop(now + 0.27);
+            showHudEvent('⚡ SONIC BOOM!', 'sonic');
+          } else if (isUp) {
+            audio.duck.gain.setValueAtTime(1.0, now);
+            audio.duck.gain.linearRampToValueAtTime(isDct ? 0.2 : 0.65, now + (isDct ? 0.018 : 0.045));
+            audio.duck.gain.linearRampToValueAtTime(1.0, now + (isDct ? 0.085 : 0.14));
+          }
+        } catch (e) {}
+      }
+
+      // =====================================================================
+      // 4. Application State & GPS + G-Sensor Hybrid Engine
+      // =====================================================================
+      const state = {
+        mode: 'ev3gt',
+        hudDesign: Number(localStorage.getItem('ev3_hud_design') || 1),
+        orient: 'landscape', // 'landscape' | 'portrait'
+        mirror: false,
+        fullscreen: false,
+        rot90: false,
+        bgKeepAlive: true,
+
+        source: 'sim', // 'sim' | 'gps'
+        ctrlMode: 'slider',
+        speed: 0,
+        targetSpeed: 0,
+        prevSpeed: 0,
+        accelKmhS: 0,
+        loadNorm: 0,
+        gForce: 0,
+        gear: 1,
+        taycanGear: 1,
+        taycanRatio: 1.0,
+        rpm: 1000,
+        revBlip: 0,
+        idleRev: 800,
+        boostBar: 0,
+        peakBoost: 0,
+
+        isAcc: false,
+        isBrk: false,
+        isRev: false,
+        regenLv: 3,
+
+        transType: 'dct',
+        fiType: 'off',
+        bovStyle: 'whoosh',
+        masterVol: 1.0,
+        engVol: 1.0,
+        fiVol: 1.0,
+        bassDb: 6,
+        charVal: 0.75,
+        popVol: 1.8,
+
+        opts: {
+          gearStyle: 'short',
+          iceModel: 'avanteN',
+          taycan2: 'on',
+          sfChord: 'aurora',
+          bmwStyle: 'sport'
+        },
+
+        lastShiftMs: -5000,
+        lastShiftDir: 0,
+        lastTaycanShiftMs: -5000,
+        lastPopMs: -5000,
+        lastGpsPopMs: -5000,
+        lastKickMs: -5000,
+        lastLimMs: 0,
+        popFlashUntil: 0,
+
+        // 0-100 stopwatch
+        tRun: false,
+        tStart: 0,
+        tDone: false,
+
+        // GPS + G-sensor
+        gpsActive: false,
+        gpsWatchId: null,
+        gpsBench: null,
+        gpsBenchStart: 0,
+        gpsBenchTick: 0,
+        gpsBenchStep: 0,
+        gpsRaw: 0,
+        gpsMedBuf: [],
+        gpsAnchor: 0,
+        gpsLocked: false,
+        gpsTarget: 0,
+        gpsLastFixMs: 0,
+        gpsAcc: null,
+        gpsTunnel: false,
+        gpsDecel: 0,
+        gpsPrevTarget: 0,
+        gpsPrevFixMs: 0,
+
+        gHybrid: true,
+        mountDir: 'vertical',
+        gInvert: 1,
+        gZero: 0,
+        gRawAxis: 0,
+        gBoostSpd: 0
+      };
+
+      // Build Motorsport 12 Circular Shift LEDs & 20 RPM Segments
+      const d2Leds = [];
+      for (let i = 0; i < 12; i++) {
+        const d = document.createElement('div');
+        d.className = 'd2-led';
+        $('d2LedBar').appendChild(d);
+        d2Leds.push(d);
+      }
+      const d2Segs = [];
+      for (let i = 0; i < 20; i++) {
+        const d = document.createElement('div');
+        d.className = 'd2-rpm-seg';
+        $('d2RpmSegs').appendChild(d);
+        d2Segs.push(d);
+      }
+
+      // Toast & HUD Event Banner
+      let toastTimer = null;
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+      }
+
+      let evTimer = null;
+      function showHudEvent(txt, cls) {
+        const el = $('hudEvent');
+        el.textContent = txt;
+        el.className = 'hud-event show' + (cls ? ' ' + cls : '');
+        state.popFlashUntil = performance.now() + 560;
+        $('d2PopCard').classList.add('pop-flash');
+        $('d2PopTxt').textContent = cls === 'kick' ? '⚡ KICK!' : '🔥 POP!';
+        $('hudDesign3').classList.add('shockwave');
+        clearTimeout(evTimer);
+        evTimer = setTimeout(() => {
+          el.classList.remove('show');
+          $('d2PopCard').classList.remove('pop-flash');
+          $('d2PopTxt').textContent = MODES[state.mode].popcorn ? '🔥 READY' : 'OFF';
+          $('hudDesign3').classList.remove('shockwave');
+        }, 560);
+      }
+
+      // Android Bridge Sync
+      function syncAndroid() {
+        if (!IS_ANDROID) return;
+        try {
+          window.AndroidBridge.setEngineState(audio.on, state.source === 'gps' && state.gpsActive, MODES[state.mode].name);
+        } catch (e) {}
+      }
+      if (IS_ANDROID) {
+        $('androidBar').classList.add('show');
+        $('openSettingsBtn').classList.remove('hide');
+        $('closeHelpBtn').style.gridColumn = '';
+        $('gpsSrcBadge').textContent = 'ANDROID';
+      }
+
+      // Native Android Bridge Hooks
+      window.onNativeGpsUpdate = (spdKmh, accM, ts) => {
+        if (state.source !== 'gps' || !state.gpsActive || state.gpsBench) return;
+        ingestGps(Number(spdKmh) || 0, Number(accM) || 10, performance.now());
+      };
+      window.onNativeAccelUpdate = (ax, ay, az) => {
+        if (!state.gpsActive || state.gpsBench || !state.gHybrid) return;
+        let raw = state.mountDir === 'vertical' ? -(az || 0) : (ay || 0);
+        state.gRawAxis = raw;
+        let net = (raw - state.gZero) * state.gInvert;
+        if (Math.abs(net) < 0.25) net = 0;
+        state.gForce = state.gForce * 0.72 + (net / 9.81) * 0.28;
+      };
+      window.onNativeEngineStopped = () => {
+        if (audio.on) togglePower();
+      };
+
+      // =====================================================================
+      // 5. HUD Design / Orientation / Mirror / Fullscreen Controls
+      // =====================================================================
+      function setHudDesign(n) {
+        const d = [1, 2, 3].includes(Number(n)) ? Number(n) : 1;
+        state.hudDesign = d;
+        try { localStorage.setItem('ev3_hud_design', String(d)); } catch (e) {}
+
+        [1, 2, 3].forEach((i) => {
+          $('hudDesign' + i).classList.toggle('active', i === d);
+        });
+        document.querySelectorAll('#hudDesignSw [data-design]').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.design) === d);
+        });
+        document.querySelectorAll('#fsOverlay [data-fs-d]').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.fsD) === d);
+        });
+        if (d === 3) requestAnimationFrame(resizeD3Wave);
+      }
+
+      function setOrient(o) {
+        state.orient = o === 'portrait' ? 'portrait' : 'landscape';
+        const isLand = state.orient === 'landscape';
+        $('hudViewport').classList.toggle('is-landscape', isLand);
+        $('hudViewport').classList.toggle('is-portrait', !isLand);
+        $('orientBtn').textContent = isLand ? '↔ 가로 모드' : '↕ 세로 모드';
+        $('fsOrientBtn').textContent = isLand ? '↕ 세로 전환' : '↔ 가로 전환';
+        setTimeout(resizeD3Wave, 60);
+      }
+
+      function setMirror(on) {
+        state.mirror = !!on;
+        $('hudMirror').classList.toggle('mirrored', state.mirror);
+        $('mirrorBtn').classList.toggle('active', state.mirror);
+        $('mirrorBtn').textContent = state.mirror ? '🪞 반사 ON' : '🪞 반사 OFF';
+        $('fsMirrorBtn').classList.toggle('active', state.mirror);
+      }
+
+      let fsTimer = null, wakeLock = null;
+      function showFsOverlay() {
+        if (!state.fullscreen) return;
+        $('fsOverlay').classList.add('visible');
+        clearTimeout(fsTimer);
+        fsTimer = setTimeout(() => $('fsOverlay').classList.remove('visible'), 3500);
+      }
+      function hideFsOverlay() {
+        clearTimeout(fsTimer);
+        $('fsOverlay').classList.remove('visible');
+      }
+      async function enterFullscreenHud() {
+        state.fullscreen = true;
+        $('hudStageWrap').classList.add('is-fullscreen');
+        hideFsOverlay();
+        try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+        try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+        setTimeout(resizeD3Wave, 80);
+        toast('전체화면 HUD — 화면을 터치하면 3.5초간 제어 바가 나타납니다');
+      }
+      async function exitFullscreenHud() {
+        state.fullscreen = false;
+        state.rot90 = false;
+        $('hudStageWrap').classList.remove('is-fullscreen', 'is-rot90');
+        $('fsRotBtn').classList.remove('active');
+        hideFsOverlay();
+        try { if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen(); } catch (e) {}
+        try { if (wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {}
+        setTimeout(resizeD3Wave, 80);
+      }
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && state.fullscreen) exitFullscreenHud();
+      });
+
+      // =====================================================================
+      // 6. Mode, Sound Options & Power Toggle
+      // =====================================================================
+      function selectMode(m) {
+        if (!MODES[m]) return;
+        state.mode = m;
+        document.body.setAttribute('data-mode', m);
+        const cfg = MODES[m];
+
+        $('modeSubtitle').textContent = cfg.sub;
+        $('soundModeBadge').textContent = cfg.name;
+        $('charLbl').textContent = cfg.charLbl;
+        $('d1Mode').textContent = cfg.name;
+        $('d2Mode').textContent = cfg.name;
+        $('d3Mode').textContent = cfg.name;
+
+        document.querySelectorAll('#modePanel .mode-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.mode === m);
+        });
+
+        // Build mode sub-toggles
+        const box = $('modeSubToggles');
+        box.innerHTML = '';
+        cfg.toggles.forEach((t) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'seg-btn' + (state.opts[t.k] === t.v ? ' active' : '');
+          b.textContent = t.l;
+          b.addEventListener('click', () => {
+            state.opts[t.k] = t.v;
+            selectMode(state.mode);
+          });
+          box.appendChild(b);
+        });
+
+        // Paddles & Popcorn card state
+        $('padDown').disabled = !cfg.hasGears;
+        $('padUp').disabled = !cfg.hasGears;
+        $('popCard').classList.toggle('disabled', !cfg.popcorn);
+        $('popPill').textContent = cfg.popcorn ? '지원 모드' : '팝콘 미지원 모드';
+        $('d2PopTxt').textContent = cfg.popcorn ? '🔥 READY' : 'OFF';
+
+        applyAudioMode();
+        syncAndroid();
+      }
+
+      async function togglePower() {
+        if (!audio.on) {
+          const ok = await ensureAudioCtx();
+          if (!ok) { toast('오디오 권한을 확인해 주세요.'); return; }
+          if (!audio.engineLoopBuf) {
+            const eb = await loadAsset('engine');
+            if (eb) await decodeCustom(eb, 'engine');
+            const pb = await loadAsset('pop');
+            if (pb) await decodeCustom(pb, 'pop');
+          }
+          audio.on = true;
+          applyAudioMode();
+          const now = audio.ctx.currentTime;
+          audio.master.gain.cancelScheduledValues(now);
+          audio.master.gain.setValueAtTime(0.0001, now);
+          audio.master.gain.linearRampToValueAtTime(clamp(state.masterVol, 0.0001, 1.5), now + 0.14);
+          $('powerBtn').classList.add('on');
+          $('powerBtn').textContent = '시동 끄기';
+          $('fsPwrBtn').textContent = '⏹ 시동 OFF';
+          toast('⚡ 시동 ON!');
+        } else {
+          audio.on = false;
+          stopCustomLoop();
+          if (audio.ctx) {
+            const now = audio.ctx.currentTime;
+            audio.master.gain.cancelScheduledValues(now);
+            audio.master.gain.linearRampToValueAtTime(0.0001, now + 0.14);
+          }
+          $('powerBtn').classList.remove('on');
+          $('powerBtn').textContent = '시동 켜기';
+          $('fsPwrBtn').textContent = '⚡ 시동 ON';
+          toast('시동 OFF');
+        }
+        syncAndroid();
+      }
+
+      // =====================================================================
+      // 7. GPS + G-Sensor Hybrid & Indoor Verification Bench
+      // =====================================================================
+      function resetGps() {
+        state.gpsRaw = 0; state.gpsMedBuf = []; state.gpsAnchor = 0;
+        state.gpsLocked = false; state.gpsTarget = 0; state.gpsLastFixMs = 0;
+        state.gpsAcc = null; state.gpsTunnel = false; state.gpsDecel = 0;
+        state.gpsPrevTarget = 0; state.gpsPrevFixMs = 0; state.gBoostSpd = 0;
+      }
+
+      function ingestGps(rawKmh, accM, nowMs) {
+        state.gpsRaw = clamp(rawKmh, 0, MAX_SPD);
+        state.gpsAcc = accM;
+        if (accM !== null && accM > 35) return; // <=35m accuracy gate
+
+        state.gpsLastFixMs = nowMs;
+        state.gpsTunnel = false;
+        const cut = state.gpsRaw < 2.5 ? 0 : state.gpsRaw; // 2.5 km/h noise cut
+        state.gpsMedBuf.push(cut);
+        if (state.gpsMedBuf.length > 3) state.gpsMedBuf.shift();
+        const med = state.gpsMedBuf.slice().sort((a, b) => a - b)[Math.floor(state.gpsMedBuf.length / 2)];
+
+        if (med === 0) {
+          state.gpsAnchor = 0; state.gpsLocked = false; state.gpsTarget = 0;
+        } else if (state.gpsAnchor > 0 && Math.abs(med - state.gpsAnchor) <= 1.8) {
+          state.gpsLocked = true; state.gpsTarget = state.gpsAnchor;
+        } else if (Math.abs(med - state.gpsAnchor) > 3.5) {
+          state.gpsLocked = false; state.gpsAnchor = med; state.gpsTarget = med;
+        } else {
+          state.gpsLocked = false;
+          state.gpsAnchor = state.gpsAnchor * 0.65 + med * 0.35;
+          state.gpsTarget = state.gpsAnchor;
+        }
+
+        state.gBoostSpd *= 0.35;
+        if (state.gpsPrevFixMs > 0) {
+          const dtF = Math.max(0.25, (nowMs - state.gpsPrevFixMs) / 1000);
+          state.gpsDecel = state.gpsLocked ? 0 : (state.gpsDecel * 0.45 + ((state.gpsTarget - state.gpsPrevTarget) / dtF) * 0.55);
+        }
+        state.gpsPrevTarget = state.gpsTarget;
+        state.gpsPrevFixMs = nowMs;
+      }
+
+      function onDeviceMotion(e) {
+        if (!state.gpsActive || state.gpsBench || !state.gHybrid || !e.acceleration) return;
+        const a = e.acceleration;
+        let raw = state.mountDir === 'vertical' ? -(a.z || 0)
+          : (state.mountDir === 'flat' ? (a.y || 0) : (Math.abs(a.z || 0) >= Math.abs(a.y || 0) ? -(a.z || 0) : (a.y || 0)));
+        state.gRawAxis = raw;
+        let net = (raw - state.gZero) * state.gInvert;
+        if (Math.abs(net) < 0.25) net = 0;
+        state.gForce = state.gForce * 0.72 + (net / 9.81) * 0.28;
+      }
+
+      function stopGpsAll() {
+        state.gpsActive = false;
+        state.gpsBench = null;
+        if (state.gpsWatchId !== null && navigator.geolocation) {
+          try { navigator.geolocation.clearWatch(state.gpsWatchId); } catch (e) {}
+          state.gpsWatchId = null;
+        }
+        window.removeEventListener('devicemotion', onDeviceMotion);
+        resetGps();
+        $('gpsToggleBtn').textContent = '🛰️ GPS 수신 시작';
+        $('gpsBanner').className = 'gps-banner';
+        $('gpsStatusTxt').textContent = 'GPS 대기 중 — 시작 버튼을 누르세요';
+        syncAndroid();
+      }
+
+      async function startRealGps() {
+        stopGpsAll();
+        try {
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            try { await DeviceMotionEvent.requestPermission(); } catch (e) {}
+          }
+          window.addEventListener('devicemotion', onDeviceMotion);
+          state.gpsActive = true;
+          state.gpsLastFixMs = performance.now();
+          $('gpsToggleBtn').textContent = '⏹ GPS 수신 중지';
+          $('gpsStatusTxt').textContent = '위성 신호 탐색 중...';
+          if (IS_ANDROID) { try { window.AndroidBridge.requestLocationPermission(); } catch (e) {} }
+          if (navigator.geolocation) {
+            state.gpsWatchId = navigator.geolocation.watchPosition(
+              (pos) => {
+                if (!state.gpsActive || state.gpsBench) return;
+                const ms = pos.coords.speed;
+                ingestGps((ms !== null && Number.isFinite(ms) && ms >= 0) ? ms * 3.6 : 0, pos.coords.accuracy || 15, performance.now());
+              },
+              () => { if (!IS_ANDROID) $('gpsStatusTxt').textContent = 'GPS 권한 또는 HTTPS 주소가 필요합니다'; },
+              { enableHighAccuracy: true, maximumAge: 500, timeout: 10000 }
+            );
+          }
+          syncAndroid();
+        } catch (e) {}
+      }
+
+      function startBench(type) {
+        if (state.gpsBench === type) { stopGpsAll(); return; }
+        stopGpsAll();
+        state.gpsActive = true;
+        state.gpsBench = type;
+        state.gpsBenchStart = performance.now();
+        state.gpsBenchTick = 0;
+        state.gpsBenchStep = 0;
+        state.gpsLastFixMs = performance.now();
+        $('gpsToggleBtn').textContent = '⏹ 테스트 중지';
+        toast(type === 'cruise' ? '〰️ 정속 흔들림 테스트 시작' : (type === 'tunnel' ? '🚇 터널 감쇠 테스트 시작' : '⚡ G센서 급가속 테스트 시작'));
+      }
+
+      function stepBench(now) {
+        if (!state.gpsBench) return;
+        const elap = (now - state.gpsBenchStart) / 1000;
+        if (state.gpsBench === 'cruise') {
+          state.gForce = 0;
+          if (now - state.gpsBenchTick >= 900) {
+            state.gpsBenchTick = now;
+            state.gpsBenchStep++;
+            const seq = [45.2, 43.8, 46.1, 44.2, 45.8, 49.0, 44.1, 46.2];
+            ingestGps(seq[state.gpsBenchStep % seq.length], 9, now);
+          }
+        } else if (state.gpsBench === 'tunnel') {
+          state.gForce = 0;
+          const c = elap % 12.0;
+          if (c < 2.5 && now - state.gpsBenchTick >= 800) { state.gpsBenchTick = now; ingestGps(74, 8, now); }
+          else if (c >= 8.5 && now - state.gpsBenchTick >= 800) { state.gpsBenchTick = now; ingestGps(66, 9, now); }
+        } else if (state.gpsBench === 'gaccel') {
+          const c = elap % 6.0;
+          if (c < 1.0) { state.gForce = 0; if (now - state.gpsBenchTick >= 500) { state.gpsBenchTick = now; ingestGps(0, 8, now); } }
+          else if (c < 3.5) { state.gForce = state.gHybrid ? 0.48 : 0; if (now - state.gpsBenchTick >= 950) { state.gpsBenchTick = now; ingestGps((c - 1) * 26, 9, now); } }
+          else { state.gForce = state.gHybrid ? -0.34 : 0; if (now - state.gpsBenchTick >= 900) { state.gpsBenchTick = now; ingestGps(Math.max(0, 65 - (c - 3.5) * 28), 9, now); } }
+        }
+      }
+
+      // =====================================================================
+      // 8. Custom Sampler Studio (File / Mic / Auto Segment Analyzer / IDB)
+      // =====================================================================
+      function sliceBuf(ctx, buf, startSec, durSec) {
+        const sr = buf.sampleRate;
+        const sIdx = Math.max(0, Math.floor(startSec * sr));
+        const len = Math.max(1, Math.min(buf.length - sIdx, Math.floor(durSec * sr)));
+        const out = ctx.createBuffer(1, len, sr);
+        const src = buf.getChannelData(0), dst = out.getChannelData(0);
+        const fade = Math.min(Math.floor(sr * 0.015), Math.floor(len / 4));
+        for (let i = 0; i < len; i++) {
+          let g = 1;
+          if (i < fade) g = i / fade; else if (i > len - fade) g = (len - i) / fade;
+          dst[i] = src[sIdx + i] * g;
+        }
+        return out;
+      }
+
+      async function decodeCustom(blob, target) {
+        const ok = await ensureAudioCtx();
+        if (!ok) return false;
+        try {
+          const dec = await audio.ctx.decodeAudioData(await blob.arrayBuffer());
+          if (target === 'engine') {
+            audio.rawEngineBuf = dec;
+            audio.engineLoopBuf = dec;
+            const txt = '등록됨 (' + dec.duration.toFixed(1) + 's)';
+            $('customSlotBadge').textContent = txt;
+            $('customStatusPill').textContent = txt;
+            if (state.mode === 'custom' && audio.on) applyAudioMode();
+          } else {
+            audio.customPopBuf = dec;
+            toast('💥 커스텀 팝콘 등록 완료!');
+          }
+          return true;
+        } catch (e) { toast('오디오 디코딩 실패'); return false; }
+      }
+
+      function analyzeLongAudio() {
+        if (!audio.rawEngineBuf || !audio.ctx) { toast('먼저 엔진 파일을 불러오거나 녹음해 주세요.'); return; }
+        const buf = audio.rawEngineBuf, data = buf.getChannelData(0), sr = buf.sampleRate;
+        const win = Math.max(256, Math.floor(sr * 0.15));
+        const frames = [];
+        for (let i = 0; i + win <= data.length; i += win) {
+          let sq = 0, pk = 0;
+          for (let j = 0; j < win; j++) { const v = Math.abs(data[i + j]); sq += v * v; if (v > pk) pk = v; }
+          frames.push({ t: i / sr, rms: Math.sqrt(sq / win), pk });
+        }
+        if (!frames.length) return;
+        const sorted = frames.slice().sort((a, b) => a.rms - b.rms);
+        const mid = sorted[Math.floor(sorted.length * 0.6)].rms;
+        let loopF = frames[0], bestD = 999;
+        frames.forEach((f) => { const d = Math.abs(f.rms - mid); if (d < bestD) { bestD = d; loopF = f; } });
+        const accF = frames.reduce((a, b) => (b.rms > a.rms ? b : a), frames[0]);
+        const popF = frames.reduce((a, b) => ((b.pk / (b.rms + 0.001)) > (a.pk / (a.rms + 0.001)) ? b : a), frames[0]);
+
+        const cands = [
+          { lbl: '🔁 일정한 엔진 루프 추천', s: loopF.t, d: Math.min(1.5, buf.duration - loopF.t), type: 'engine' },
+          { lbl: '⚡ 가속 사운드 구간 추천', s: accF.t, d: Math.min(1.5, buf.duration - accF.t), type: 'engine' },
+          { lbl: '💥 팝콘 피크 구간 추천', s: popF.t, d: Math.min(0.35, buf.duration - popF.t), type: 'pop' }
+        ];
+        const list = $('candList');
+        list.innerHTML = '';
+        cands.forEach((c) => {
+          const row = document.createElement('div');
+          row.className = 'cand-item';
+          row.innerHTML = `<span><strong>${c.lbl}</strong> (${c.s.toFixed(1)}s)</span>`;
+          const wrap = document.createElement('div');
+          wrap.style.display = 'flex'; wrap.style.gap = '4px';
+          const p = document.createElement('button'); p.type = 'button'; p.textContent = '▶'; p.style.minHeight = '28px'; p.style.padding = '3px 8px';
+          p.addEventListener('click', async () => {
+            await ensureAudioCtx();
+            const src = audio.ctx.createBufferSource();
+            src.buffer = sliceBuf(audio.ctx, buf, c.s, c.d);
+            src.connect(audio.ctx.destination); src.start();
+          });
+          const a = document.createElement('button'); a.type = 'button'; a.textContent = '적용'; a.style.minHeight = '28px'; a.style.padding = '3px 8px'; a.style.borderColor = 'var(--accent)';
+          a.addEventListener('click', () => {
+            const sl = sliceBuf(audio.ctx, buf, c.s, c.d);
+            if (c.type === 'engine') { audio.engineLoopBuf = sl; if (state.mode === 'custom' && audio.on) applyAudioMode(); }
+            else audio.customPopBuf = sl;
+            toast(c.lbl + ' 적용 완료!');
+          });
+          wrap.append(p, a); row.appendChild(wrap); list.appendChild(row);
+        });
+        toast('🔍 3개 추천 구간 분석 완료!');
+      }
+
+      let activeRec = null;
+      async function recordMic(target, btn, ms, idleLbl) {
+        if (activeRec && activeRec.state === 'recording') { activeRec.stop(); return; }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const chunks = [];
+          activeRec = new MediaRecorder(stream);
+          activeRec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+          activeRec.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop());
+            btn.classList.remove('recording'); btn.textContent = idleLbl;
+            const blob = new Blob(chunks, { type: 'audio/webm' });
+            await saveAsset(target, blob);
+            await decodeCustom(blob, target);
+          };
+          activeRec.start();
+          btn.classList.add('recording'); btn.textContent = '⏹ 녹음 중...';
+          setTimeout(() => { if (activeRec && activeRec.state === 'recording') activeRec.stop(); }, ms);
+        } catch (e) { toast('마이크 권한이 필요합니다.'); }
+      }
+
+      // Restore persisted custom background & sample labels
+      let bgObjUrl = null;
+      function applyBgBlob(blob) {
+        if (!blob) return;
+        if (bgObjUrl) URL.revokeObjectURL(bgObjUrl);
+        bgObjUrl = URL.createObjectURL(blob);
+        const img = $('hudBgImg'), vid = $('hudBgVid'), scrim = $('hudBgScrim');
+        if (blob.type && blob.type.startsWith('video/')) {
+          img.style.display = 'none'; vid.src = bgObjUrl; vid.style.display = 'block'; vid.play().catch(() => {});
+        } else {
+          vid.style.display = 'none'; vid.pause(); img.src = bgObjUrl; img.style.display = 'block';
+        }
+        scrim.style.display = 'block';
+      }
+      (async () => {
+        const eb = await loadAsset('engine');
+        if (eb) { $('customSlotBadge').textContent = '저장됨 (시동 시 로드)'; $('customStatusPill').textContent = '로컬 저장됨'; }
+        const bg = await loadAsset('bg');
+        if (bg) applyBgBlob(bg);
+      })();
+
+      // =====================================================================
+      // 9. Background-Safe 30Hz Physics & Audio Synth Loop
+      // =====================================================================
+      let lastPhysMs = performance.now();
+      function ev3Accel(v) {
+        return Math.max(0.5, 18.6 / (1 + Math.pow(v / 115, 1.65)) - 0.00020 * v * v);
+      }
+
+      function stepPhysics() {
+        const now = performance.now();
+        const dt = clamp((now - lastPhysMs) / 1000, 0.005, 0.1);
+        lastPhysMs = now;
+
+        if (state.source === 'sim') {
+          if (state.ctrlMode === 'pedal') {
+            if (state.isAcc) {
+              if (state.speed < 0.8 && !state.tRun) { state.tRun = true; state.tDone = false; state.tStart = now; }
+              state.speed = Math.min(MAX_SPD, state.speed + ev3Accel(state.speed) * dt);
+            } else if (state.isBrk) {
+              state.speed = Math.max(0, state.speed - 35 * dt);
+            } else {
+              const dec = state.regenLv === 0 ? 1.6 : (state.regenLv === 1 ? 6.5 : 16.5);
+              state.speed = Math.max(0, state.speed - dec * dt);
+            }
+            state.targetSpeed = state.speed;
+          } else {
+            state.speed += (state.targetSpeed - state.speed) * 0.16;
+            if (Math.abs(state.targetSpeed - state.speed) < 0.06) state.speed = state.targetSpeed;
+          }
+        } else if (state.gpsActive) {
+          stepBench(now);
+          const age = state.gpsLastFixMs > 0 ? (now - state.gpsLastFixMs) / 1000 : 0;
+          if (age > 3.0) {
+            state.gpsTunnel = true; state.gpsLocked = false; state.gpsDecel = 0;
+            state.gpsTarget = Math.max(0, state.gpsTarget - 12 * dt);
+            state.gpsAnchor = state.gpsTarget;
+          }
+          if (state.gHybrid && !state.gpsTunnel && Math.abs(state.gForce) > 0.03) {
+            state.gBoostSpd = clamp(state.gBoostSpd + state.gForce * 16 * dt, -8, 8);
+          } else {
+            state.gBoostSpd *= Math.exp(-3.5 * dt);
+          }
+          state.targetSpeed = clamp(state.gpsTarget + state.gBoostSpd, 0, MAX_SPD);
+          const diff = state.targetSpeed - state.speed;
+          state.speed += diff * (1 - Math.exp(-(Math.abs(diff) > 3.5 ? 9.5 : 3.5) * dt));
+          if (Math.abs(diff) < 0.05) state.speed = state.targetSpeed;
+        } else {
+          state.speed = Math.max(0, state.speed - 18 * dt);
+        }
+
+        // 0-100 stopwatch
+        if (state.tRun && !state.tDone) {
+          const elap = (now - state.tStart) / 1000;
+          $('zeroHundredSub').textContent = `0-100 측정: ${elap.toFixed(1)}s`;
+          if (state.speed >= 100) {
+            state.tDone = true; state.tRun = false;
+            $('zeroHundredSub').textContent = `0-100 달성: ${elap.toFixed(2)}s!`;
+            showHudEvent(`⏱️ 0-100 ${elap.toFixed(2)}s`, 'kick');
+          } else if (state.speed < 0.3 && !state.isAcc) {
+            state.tRun = false; $('zeroHundredSub').textContent = 'EV3 7.5s 제로백 (Space/↑)';
+          }
+        } else if (state.tDone && state.speed < 0.5) {
+          state.tDone = false; $('zeroHundredSub').textContent = 'EV3 7.5s 제로백 (Space/↑)';
+        }
+
+        const rawAcc = (state.speed - state.prevSpeed) / dt;
+        state.prevSpeed = state.speed;
+        state.accelKmhS = state.accelKmhS * 0.7 + rawAcc * 0.3;
+        state.loadNorm = clamp(state.accelKmhS / 16, -1, 1);
+        if (state.source === 'sim') {
+          state.gForce = state.gForce * 0.78 + clamp((state.accelKmhS / 3.6) / 9.81, -0.85, 0.85) * 0.22;
+        }
+
+        // Boost pressure
+        const thAct = state.isAcc || state.isRev || state.loadNorm > 0.22;
+        if (state.fiType === 'turbo') {
+          const tb = thAct ? clamp(0.2 + Math.max(0, state.loadNorm) * 1.15 + (state.isRev ? 0.9 : 0), 0, 1.65) : 0;
+          state.boostBar += (tb - state.boostBar) * Math.min(1, dt * (thAct ? 5 : 8.5));
+          if (state.boostBar > state.peakBoost) state.peakBoost = state.boostBar;
+        } else if (state.fiType === 'super') {
+          state.boostBar = clamp(((state.rpm - 900) / 6200) * 1.25 * (thAct ? 1 : 0.35), 0, 1.4);
+        } else {
+          state.boostBar = 0;
+        }
+
+        // Gear Shift Hysteresis + High-Speed Kickdown + Mechanical RPM Lock
+        const cfg = MODES[state.mode];
+        const stopped = state.speed < 1.2;
+        const gpsPopOk = state.source === 'gps' && !state.gpsTunnel && !state.gpsLocked && state.speed >= 25 && state.gpsDecel <= -3.5 && (now - state.lastGpsPopMs >= 2200);
+
+        if (cfg.hasGears) {
+          const tbl = GEARS[state.opts.gearStyle] || GEARS.short;
+          const g = tbl[state.gear - 1];
+          const holdMs = state.source === 'gps' ? 1100 : 380;
+          const dwellOk = (now - state.lastShiftMs) >= holdMs;
+
+          if (!stopped) {
+            if (state.speed >= 45 && state.gear >= 4 && (state.isAcc || state.gForce > 0.22) && (now - state.lastKickMs > 1800) && state.rpm < 4300) {
+              state.gear = Math.max(2, state.gear - (state.speed < 95 ? 2 : 1));
+              state.lastShiftMs = now; state.lastKickMs = now; state.revBlip = 1400;
+              showHudEvent('⚡ KICKDOWN! ' + state.gear + '단', 'kick');
+            } else if (state.speed > g.up && state.gear < 8 && (dwellOk || state.lastShiftDir === 1)) {
+              state.gear++; state.lastShiftMs = now; state.lastShiftDir = 1; triggerShiftFx(true);
+            } else if (state.speed < g.dn && state.gear > 1 && (dwellOk || state.lastShiftDir === -1)) {
+              state.gear--; state.lastShiftMs = now; state.lastShiftDir = -1;
+              if (!state.gpsTunnel) state.revBlip = state.transType === 'dct' ? 1250 : 800;
+              if (state.source === 'sim' || gpsPopOk) {
+                if (triggerPopcorn(false) && state.source === 'gps') state.lastGpsPopMs = now;
+              }
+            } else if (gpsPopOk) {
+              if (triggerPopcorn(false)) state.lastGpsPopMs = now;
+            }
+          } else {
+            state.gear = 1;
+          }
+
+          state.revBlip *= 0.87;
+          if (state.revBlip < 10) state.revBlip = 0;
+
+          let tgtRpm;
+          if (stopped) {
+            const red = state.mode === 'ice' ? (state.opts.iceModel === 'bmwM3' ? 7200 : 6800) : 7400;
+            if (state.isRev) {
+              state.idleRev = Math.min(red, state.idleRev + 8200 * dt);
+              if (state.idleRev >= red - 120) {
+                const hz = state.mode === 'ice' ? (state.opts.iceModel === 'bmwM3' ? 14 : 11) : 16;
+                const b = Math.sin(now * 0.001 * hz * Math.PI * 2);
+                tgtRpm = red - 160 + b * 240;
+                if (b < -0.7 && audio.ctx && audio.on && (now - state.lastLimMs > 85)) {
+                  state.lastLimMs = now;
+                  const t = audio.ctx.currentTime;
+                  audio.duck.gain.setValueAtTime(0.32, t);
+                  audio.duck.gain.linearRampToValueAtTime(1.0, t + 0.05);
+                }
+              } else tgtRpm = state.idleRev;
+            } else {
+              state.idleRev = Math.max(800, state.idleRev - 4400 * dt);
+              tgtRpm = state.idleRev + Math.sin(now * 0.024) * 18;
+            }
+          } else {
+            state.idleRev = 800;
+            tgtRpm = clamp((state.mode === 'ice' ? 850 : 1000) + state.speed * tbl[state.gear - 1].r + state.revBlip, 800, 7800);
+          }
+          state.rpm += (tgtRpm - state.rpm) * 0.28;
+        } else {
+          // Pure EV / SF modes
+          if (stopped) state.idleRev = state.isRev ? Math.min(6400, state.idleRev + 6800 * dt) : Math.max(800, state.idleRev - 4200 * dt);
+          else state.idleRev = 800;
+          if (state.mode === 'taycan' && state.opts.taycan2 === 'on') {
+            if (state.taycanGear === 1 && state.speed >= 78 && (now - state.lastTaycanShiftMs > 1100)) {
+              state.taycanGear = 2; state.lastTaycanShiftMs = now; showHudEvent('🛸 2단 변속', 'sonic');
+            } else if (state.taycanGear === 2 && state.speed <= 62 && (now - state.lastTaycanShiftMs > 1100)) {
+              state.taycanGear = 1; state.lastTaycanShiftMs = now;
+            }
+          } else state.taycanGear = 1;
+          state.taycanRatio += ((state.taycanGear === 2 ? 0.78 : 1.0) - state.taycanRatio) * 0.09;
+          const effN = stopped && state.isRev ? (state.idleRev - 800) / 6000 : state.speed / MAX_SPD;
+          state.rpm = (800 + effN * 6500) * (state.mode === 'taycan' ? state.taycanRatio : 1);
+        }
+
+        // Update Web Audio DSP
+        if (audio.ctx && audio.on) {
+          const t = audio.ctx.currentTime;
+          const sN = state.speed / MAX_SPD;
+          const rN = clamp((state.rpm - 800) / 6800, 0, 1);
+          const accB = Math.max(0, state.loadNorm);
+          const regF = Math.max(0, -state.loadNorm);
+          const ch = state.charVal;
+          const m = state.mode;
+
+          if (m === 'custom' && audio.customSrc && audio.engineLoopBuf) {
+            setP(audio.customSrc.playbackRate, 0.55 + rN * (1.1 + ch * 0.9), t, 0.04, 0.4, 3.0);
+          } else if (m === 'ev3gt' || m === 'custom') {
+            const f = 40 + rN * 165, sc = (state.speed > 0.5 || state.isRev) ? 1 : 0.4;
+            [f * 0.5, f, f * 2, f * 1.5].forEach((fr, i) => setP(audio.oscs[i].frequency, fr, t, 0.03, 20, 6000));
+            [0.26 + rN * 0.24 + accB * 0.14, 0.16 + rN * 0.22 + accB * 0.14, 0.05 + rN * 0.15, 0.08 + rN * 0.14, 0, 0]
+              .forEach((gv, i) => setP(audio.oscGains[i].gain, gv * sc, t, 0.03, 0, 1));
+            setP(audio.mainFlt.frequency, 220 + rN * 1300 + accB * 650, t, 0.03, 120, 7000);
+            setP(audio.whineG.gain, state.speed > 4 ? 0.02 + sN * 0.03 + regF * 0.04 : 0, t, 0.05, 0, 0.2);
+            setP(audio.airG.gain, 0.005, t, 0.05, 0, 0.5);
+            setP(audio.ambWet.gain, 0.04, t, 0.05, 0, 0.5);
+          } else if (m === 'supersonic') {
+            const f = 48 + rN * 180, sc = (state.speed > 0.5 || state.isRev) ? 1 : 0.45;
+            [f * 0.5, f, f * 1.5, f * 1.02].forEach((fr, i) => setP(audio.oscs[i].frequency, fr, t, 0.03, 20, 6000));
+            [0.20 + rN * 0.22, 0.12 + rN * 0.16, 0.08 + rN * 0.12, 0.07 + rN * 0.12, 0, 0]
+              .forEach((gv, i) => setP(audio.oscGains[i].gain, gv * sc, t, 0.03, 0, 1));
+            setP(audio.mainFlt.frequency, 260 + rN * 1400 + accB * 700, t, 0.03, 150, 7000);
+            setP(audio.whine.frequency, 420 + rN * 1100 + sN * 350, t, 0.03, 150, 5000);
+            setP(audio.whineFlt.frequency, 420 + rN * 1100 + sN * 350, t, 0.03, 150, 5000);
+            setP(audio.whineG.gain, (0.06 + rN * 0.14) * sc, t, 0.03, 0, 0.4);
+            setP(audio.airFlt.frequency, 450 + rN * 1200, t, 0.05, 100, 5000);
+            setP(audio.airG.gain, (0.10 + rN * 0.22 + accB * 0.24) * (0.4 + ch * 0.8) * sc, t, 0.05, 0, 0.7);
+          } else if (m === 'ice') {
+            const isAv = state.opts.iceModel === 'avanteN';
+            const fire = (state.rpm / 60) * (isAv ? 2.0 : 3.0);
+            const th = state.isRev ? 1.0 : (state.isAcc ? 0.9 : accB);
+            const bv = stopped && !state.isRev ? 0.5 : 1.0;
+            [fire * 0.5, fire, fire * (isAv ? 2.0 : 1.5), fire * (isAv ? 1.5 : 2.0)]
+              .forEach((fr, i) => setP(audio.oscs[i].frequency, fr, t, 0.025, 20, 6000));
+            [0.28 + rN * 0.24 + th * 0.14, 0.20 + rN * 0.24 + th * 0.16, 0.10 + rN * 0.22, 0.06 + rN * 0.14 * ch, 0, 0]
+              .forEach((gv, i) => setP(audio.oscGains[i].gain, gv * bv, t, 0.025, 0, 1));
+            setP(audio.mainFlt.frequency, (isAv ? 210 : 185) + rN * 1350 + th * (600 + ch * 400), t, 0.03, 120, 7500);
+            setP(audio.whineG.gain, 0.005, t, 0.05, 0, 0.2);
+            setP(audio.airG.gain, 0.01, t, 0.05, 0, 0.2);
+          } else {
+            // Pure EV / SF (Taycan, Stylish, BMW)
+            const env = Math.min(1, Math.max(state.speed / 5, state.isRev ? 1 : 0));
+            const f0 = (m === 'taycan' ? (48 + Math.pow(sN, 0.8) * 120) * state.taycanRatio : (58 + Math.pow(sN, 0.7) * 145));
+            const ratios = m === 'taycan' ? [0.5, 1, 1.006, 0.994, 1.5, 2.25]
+              : (m === 'stylish' ? [0.5, 1, state.opts.sfChord === 'deep' ? 1.2 : 1.5, 2.005, 2.25, 3.0] : [1, 1.5, 2.004, 0.996, 2.25, 3.0]);
+            ratios.forEach((rt, i) => setP(audio.oscs[i].frequency, f0 * rt, t, 0.06, 20, 4200));
+            [0.10 + env * 0.30, 0.05 + env * 0.18, env * 0.14, env * 0.12, env * 0.10, env * 0.05 * ch]
+              .forEach((gv, i) => setP(audio.oscGains[i].gain, gv, t, 0.06, 0, 1));
+            setP(audio.mainFlt.frequency, 220 + sN * 1100 + accB * 480, t, 0.06, 150, 4500);
+            setP(audio.ambWet.gain, env * (0.18 + ch * 0.28), t, 0.08, 0, 0.55);
+            setP(audio.whineG.gain, env * (0.02 + regF * 0.06), t, 0.06, 0, 0.2);
+            setP(audio.airG.gain, 0.005, t, 0.06, 0, 0.2);
+          }
+
+          // Forced Induction continuous voice
+          if (state.fiType === 'turbo') {
+            const f = 1400 + state.boostBar * 1850;
+            setP(audio.fiOsc.frequency, f, t, 0.05, 600, 5200);
+            setP(audio.fiFlt.frequency, f, t, 0.05, 600, 5200);
+            setP(audio.fiOscG.gain, state.boostBar > 0.15 ? state.boostBar * 0.075 : 0.0001, t, 0.05, 0.0001, 0.25);
+          } else if (state.fiType === 'super') {
+            const f = 520 + rN * 2400;
+            setP(audio.fiOsc.frequency, f, t, 0.03, 300, 4800);
+            setP(audio.fiFlt.frequency, f, t, 0.03, 300, 4800);
+            setP(audio.fiOscG.gain, (state.speed > 1 || state.isRev) ? (0.03 + rN * 0.11 + (thAct ? 0.05 : 0)) : 0.0001, t, 0.04, 0.0001, 0.28);
+          } else {
+            setP(audio.fiOscG.gain, 0.0001, t, 0.05, 0.0001, 0.25);
+          }
+        }
+      }
+      setInterval(stepPhysics, 33);
+
+      // =====================================================================
+      // 10. 60fps UI & 3-HUD Rendering Loop
+      // =====================================================================
+      const d3Canvas = $('d3WaveCanvas');
+      const d3Ctx = d3Canvas.getContext('2d');
+      function resizeD3Wave() {
+        try {
+          const r = d3Canvas.parentElement.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return;
+          const dpr = window.devicePixelRatio || 1;
+          d3Canvas.width = Math.max(1, Math.floor(r.width * dpr));
+          d3Canvas.height = Math.max(1, Math.floor(r.height * dpr));
+          d3Ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        } catch (e) {}
+      }
+      window.addEventListener('resize', resizeD3Wave);
+
+      function renderLoop() {
+        const spdInt = Math.round(state.speed);
+        const rpmInt = Math.round(state.rpm);
+        const rpmRatio = clamp((state.rpm - 800) / 6800, 0, 1);
+        const pwrPct = Math.max(0, state.loadNorm) * 50;
+        const chgPct = Math.max(0, -state.loadNorm) * 50;
+        const loadPct = Math.round(state.loadNorm * 100);
+        const evalTxt = loadPct > 2 ? `PWR +${loadPct}%` : (loadPct < -2 ? `CHG ${loadPct}%` : 'IDLE 0%');
+        const cfg = MODES[state.mode];
+        const gearTxt = cfg.hasGears ? (state.speed < 1 ? 'N' : state.gear + '단') : (state.mode === 'taycan' && state.opts.taycan2 === 'on' ? state.taycanGear + '단' : 'D');
+        const gearShort = cfg.hasGears ? (state.speed < 1 ? 'N' : String(state.gear)) : (state.mode === 'taycan' && state.opts.taycan2 === 'on' ? String(state.taycanGear) : 'D');
+        const gTxt = (state.gForce >= 0 ? '+' : '') + state.gForce.toFixed(2) + ' G';
+        const srcTag = state.source === 'gps' ? (state.gpsTunnel ? 'TUNNEL' : (state.gpsLocked ? 'GPS LOCK' : 'GPS')) : 'SIM';
+        const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#84cc16';
+
+        if (state.source === 'sim' && state.ctrlMode === 'pedal') {
+          $('spdSlider').value = spdInt;
+          $('slVal').textContent = spdInt + ' km/h';
+        }
+
+        // Update HUD Design 1
+        $('d1Spd').textContent = String(spdInt);
+        $('d1Gear').textContent = gearTxt;
+        $('d1SrcTag').textContent = srcTag;
+        $('d1Boost').textContent = state.boostBar.toFixed(1) + ' bar';
+        $('d1RpmFill').style.width = (rpmRatio * 100).toFixed(1) + '%';
+        $('d1RpmFill').classList.toggle('redline', rpmRatio > 0.88);
+        $('d1PwrFill').style.width = pwrPct.toFixed(1) + '%';
+        $('d1ChgFill').style.width = chgPct.toFixed(1) + '%';
+        $('d1Eval').textContent = evalTxt;
+
+        // Update HUD Design 2
+        const nearRed = rpmRatio > 0.90;
+        $('d2LedBar').classList.toggle('redline-flash', nearRed);
+        const litL = Math.round(rpmRatio * 12);
+        for (let i = 0; i < 12; i++) {
+          if (i < litL && (state.speed > 0.5 || state.isRev)) {
+            const c = i < 6 ? '#22c55e' : (i < 10 ? '#f59e0b' : '#ef4444');
+            d2Leds[i].style.backgroundColor = c;
+            d2Leds[i].style.borderColor = c;
+            d2Leds[i].style.boxShadow = '0 0 10px ' + c;
+          } else {
+            d2Leds[i].style.backgroundColor = '#172030';
+            d2Leds[i].style.borderColor = '#263349';
+            d2Leds[i].style.boxShadow = 'none';
+          }
+        }
+        const litS = Math.round(rpmRatio * 20);
+        for (let i = 0; i < 20; i++) {
+          d2Segs[i].style.backgroundColor = i < litS ? (i >= 16 ? '#ef4444' : (i >= 13 ? '#f59e0b' : accent)) : '#161f30';
+        }
+        $('d2RpmNum').textContent = rpmInt.toLocaleString() + ' RPM';
+        $('d2Spd').textContent = String(spdInt);
+        $('d2Gear').textContent = gearShort;
+        $('d2TransTag').textContent = state.transType === 'dct' ? 'DCT' : 'AUTO';
+        $('d2Boost').textContent = state.boostBar.toFixed(2) + ' bar';
+        $('d2Gforce').textContent = gTxt;
+
+        // Update HUD Design 3
+        $('d3Spd').textContent = String(spdInt);
+        $('d3Pill').textContent = `[ ${gearTxt} · ${state.transType === 'dct' ? 'DCT' : 'AUTO'} ]`;
+        $('d3Src').textContent = srcTag;
+        $('d3Gforce').textContent = (state.gForce >= 0 ? '+' : '') + state.gForce.toFixed(2) + 'G';
+        $('d3RpmK').textContent = (state.rpm / 1000).toFixed(1) + 'K';
+        $('d3PwrFill').style.height = pwrPct.toFixed(1) + '%';
+        $('d3ChgFill').style.height = chgPct.toFixed(1) + '%';
+        $('d3RpmFill').style.height = (rpmRatio * 100).toFixed(1) + '%';
+        const dy = clamp(state.loadNorm * 22, -22, 22);
+        $('d3PitchGrp').setAttribute('transform', `translate(0, ${dy.toFixed(1)})`);
+
+        // Real-time Web Audio Waveform + VU Meter
+        let vuPct = 0;
+        const w = d3Canvas.clientWidth, h = d3Canvas.clientHeight;
+        if (audio.on && audio.analyser) {
+          audio.analyser.getByteTimeDomainData(audio.timeData);
+          let sq = 0;
+          if (state.hudDesign === 3 && w > 0 && h > 0) {
+            d3Ctx.clearRect(0, 0, w, h);
+            d3Ctx.strokeStyle = accent;
+            d3Ctx.lineWidth = 2;
+            d3Ctx.beginPath();
+          }
+          for (let i = 0; i < audio.timeData.length; i++) {
+            const v = (audio.timeData[i] - 128) / 128;
+            sq += v * v;
+            if (state.hudDesign === 3 && w > 0 && h > 0) {
+              const x = (i / (audio.timeData.length - 1)) * w;
+              const y = h / 2 + v * (h * 0.44);
+              if (i === 0) d3Ctx.moveTo(x, y); else d3Ctx.lineTo(x, y);
+            }
+          }
+          if (state.hudDesign === 3 && w > 0 && h > 0) d3Ctx.stroke();
+          vuPct = Math.min(100, Math.round(Math.sqrt(sq / audio.timeData.length) * 260));
+        } else if (state.hudDesign === 3 && w > 0 && h > 0) {
+          d3Ctx.clearRect(0, 0, w, h);
+          d3Ctx.strokeStyle = accent;
+          d3Ctx.globalAlpha = 0.4;
+          d3Ctx.lineWidth = 1.6;
+          d3Ctx.beginPath();
+          d3Ctx.moveTo(0, h / 2); d3Ctx.lineTo(w, h / 2);
+          d3Ctx.stroke();
+          d3Ctx.globalAlpha = 1;
+        }
+        $('vuFill').style.width = vuPct + '%';
+        $('boostBadge').textContent = state.boostBar.toFixed(1) + ' bar';
+
+        // GPS Panel live readout
+        if (state.source === 'gps') {
+          $('gpsRawVal').textContent = state.gpsRaw.toFixed(1);
+          $('gpsFiltVal').textContent = state.speed.toFixed(1);
+          $('gpsGVal').textContent = (state.gForce >= 0 ? '+' : '') + state.gForce.toFixed(2) + 'G';
+          $('gpsAccVal').textContent = state.gpsAcc !== null ? Math.round(state.gpsAcc) + 'm' : '-- m';
+          if (state.gpsActive) {
+            if (state.gpsTunnel) { $('gpsBanner').className = 'gps-banner tunnel'; $('gpsStatusTxt').textContent = '🚇 터널 감쇠 중 (신호 두절)'; }
+            else if (state.gpsLocked) { $('gpsBanner').className = 'gps-banner lock'; $('gpsStatusTxt').textContent = `🔒 정속 안정 (LOCK · ${state.gpsAnchor.toFixed(1)} km/h)`; }
+            else { $('gpsBanner').className = 'gps-banner ok'; $('gpsStatusTxt').textContent = '🛰️ GPS 정상 수신 중'; }
+          }
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      // =====================================================================
+      // 11. Event Bindings
+      // =====================================================================
+      $('powerBtn').addEventListener('click', togglePower);
+      $('topHudBtn').addEventListener('click', enterFullscreenHud);
+      $('fsBtn').addEventListener('click', enterFullscreenHud);
+      $('helpBtn').addEventListener('click', () => $('helpModal').classList.add('open'));
+      $('closeHelpBtn').addEventListener('click', () => $('helpModal').classList.remove('open'));
+      $('helpModal').addEventListener('click', (e) => { if (e.target === $('helpModal')) $('helpModal').classList.remove('open'); });
+      $('openSettingsBtn').addEventListener('click', () => { if (IS_ANDROID) try { window.AndroidBridge.openAppSettings(); } catch (e) {} });
+
+      $('bgKeepBtn').addEventListener('click', () => {
+        state.bgKeepAlive = !state.bgKeepAlive;
+        $('bgKeepBtn').classList.toggle('active', state.bgKeepAlive);
+        $('bgKeepBtn').textContent = state.bgKeepAlive ? '백그라운드 ON' : '백그라운드 OFF';
+        if (IS_ANDROID) try { window.AndroidBridge.setBackgroundEnabled(state.bgKeepAlive); } catch (e) {}
+      });
+
+      $('hudDesignSw').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-design]');
+        if (b) setHudDesign(b.dataset.design);
+      });
+      $('orientBtn').addEventListener('click', () => setOrient(state.orient === 'landscape' ? 'portrait' : 'landscape'));
+      $('mirrorBtn').addEventListener('click', () => setMirror(!state.mirror));
+
+      // Fullscreen HUD Touch Overlay
+      $('hudStageWrap').addEventListener('click', (e) => {
+        if (!state.fullscreen || e.target.closest('#fsOverlay')) return;
+        if ($('fsOverlay').classList.contains('visible')) hideFsOverlay(); else showFsOverlay();
+      });
+      $('fsOverlay').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const db = e.target.closest('[data-fs-d]');
+        if (db) { setHudDesign(db.dataset.fsD); showFsOverlay(); return; }
+        if (e.target.closest('#fsModeBtn')) {
+          const next = MODE_KEYS[(MODE_KEYS.indexOf(state.mode) + 1) % MODE_KEYS.length];
+          selectMode(next); toast(MODES[next].name); showFsOverlay(); return;
+        }
+        if (e.target.closest('#fsOrientBtn')) { setOrient(state.orient === 'landscape' ? 'portrait' : 'landscape'); showFsOverlay(); return; }
+        if (e.target.closest('#fsRotBtn')) {
+          state.rot90 = !state.rot90;
+          $('hudStageWrap').classList.toggle('is-rot90', state.rot90);
+          $('fsRotBtn').classList.toggle('active', state.rot90);
+          setTimeout(resizeD3Wave, 60); showFsOverlay(); return;
+        }
+        if (e.target.closest('#fsMirrorBtn')) { setMirror(!state.mirror); showFsOverlay(); return; }
+        if (e.target.closest('#fsVolDn')) {
+          const v = Math.max(0, Math.round(state.masterVol * 100) - 15);
+          $('volSlider').value = v; $('volSlider').dispatchEvent(new Event('input')); showFsOverlay(); return;
+        }
+        if (e.target.closest('#fsVolUp')) {
+          const v = Math.min(150, Math.round(state.masterVol * 100) + 15);
+          $('volSlider').value = v; $('volSlider').dispatchEvent(new Event('input')); showFsOverlay(); return;
+        }
+        if (e.target.closest('#fsPwrBtn')) { togglePower(); showFsOverlay(); return; }
+        if (e.target.closest('#fsExitBtn')) { exitFullscreenHud(); }
+      });
+
+      // Bottom 4-Tab Navigation
+      $('bottomNav').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tab]');
+        if (!b) return;
+        document.querySelectorAll('#bottomNav .nav-btn').forEach((n) => n.classList.toggle('active', n === b));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + b.dataset.tab));
+      });
+
+      // Mode Selector & Source Switcher
+      $('modePanel').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-mode]');
+        if (b) { selectMode(b.dataset.mode); toast(MODES[b.dataset.mode].name + ' 선택'); }
+      });
+      $('srcSimBtn').addEventListener('click', () => {
+        state.source = 'sim'; $('srcSimBtn').classList.add('active'); $('srcGpsBtn').classList.remove('active');
+        $('simBox').classList.remove('hide'); $('gpsBox').classList.add('hide'); stopGpsAll();
+      });
+      $('srcGpsBtn').addEventListener('click', () => {
+        state.source = 'gps'; $('srcGpsBtn').classList.add('active'); $('srcSimBtn').classList.remove('active');
+        $('gpsBox').classList.remove('hide'); $('simBox').classList.add('hide');
+      });
+
+      // Simulator Controls
+      $('spdSlider').addEventListener('input', (e) => {
+        state.ctrlMode = 'slider'; state.targetSpeed = Number(e.target.value); $('slVal').textContent = state.targetSpeed + ' km/h';
+      });
+      $('presetGrid').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-spd]');
+        if (!b) return;
+        state.ctrlMode = 'slider'; state.targetSpeed = Number(b.dataset.spd);
+        $('spdSlider').value = state.targetSpeed; $('slVal').textContent = state.targetSpeed + ' km/h';
+      });
+
+      function bindHold(el, fn) {
+        const dn = (e) => { e.preventDefault(); el.classList.add('pressed'); fn(true); };
+        const up = (e) => { e.preventDefault(); el.classList.remove('pressed'); fn(false); };
+        el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up);
+        el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up);
+      }
+      function setAccel(p) {
+        state.ctrlMode = 'pedal';
+        if (!p && state.isAcc) {
+          if (state.fiType === 'turbo' && state.peakBoost >= 0.35) triggerBov(state.peakBoost);
+          state.peakBoost = 0;
+          if (MODES[state.mode].popcorn && state.rpm >= 4300 && state.speed > 20) triggerPopcorn(false);
+        }
+        state.isAcc = p;
+      }
+      bindHold($('accBtn'), setAccel);
+      bindHold($('brkBtn'), (p) => { state.ctrlMode = 'pedal'; state.isBrk = p; });
+      bindHold($('revBtn'), (p) => {
+        if (p && !audio.on) { toast('먼저 [시동 켜기]를 눌러주세요.'); return; }
+        if (p && state.speed > 2) { toast('정차(0 km/h) 상태에서 작동합니다.'); return; }
+        if (!p && state.isRev && state.rpm >= 3600) {
+          if (state.fiType === 'turbo' && state.peakBoost >= 0.3) triggerBov(state.peakBoost);
+          state.peakBoost = 0;
+          if (MODES[state.mode].popcorn) triggerPopcorn(false);
+        }
+        state.isRev = p;
+      });
+
+      $('padDown').addEventListener('click', () => {
+        if (!MODES[state.mode].hasGears) return;
+        if (state.gear > 1) { state.gear--; state.lastShiftMs = performance.now(); state.revBlip = 1200; }
+        triggerPopcorn(false);
+      });
+      $('padUp').addEventListener('click', () => {
+        if (!MODES[state.mode].hasGears) return;
+        if (state.gear < 8) { state.gear++; state.lastShiftMs = performance.now(); triggerShiftFx(true); }
+      });
+
+      // GPS & Bench Buttons
+      $('gpsToggleBtn').addEventListener('click', () => { if (state.gpsActive) stopGpsAll(); else startRealGps(); });
+      $('benchCruiseBtn').addEventListener('click', () => startBench('cruise'));
+      $('benchTunnelBtn').addEventListener('click', () => startBench('tunnel'));
+      $('benchGAccelBtn').addEventListener('click', () => startBench('gaccel'));
+      $('gZeroBtn').addEventListener('click', () => { state.gZero = state.gRawAxis; state.gForce = 0; toast('🎯 정지 영점 보정 완료'); });
+      $('gInvBtn').addEventListener('click', () => { state.gInvert *= -1; $('gInvBtn').textContent = state.gInvert > 0 ? '🔄 방향: 정방향' : '🔄 방향: 반전됨'; });
+
+      // Segmented Controls Delegation
+      document.addEventListener('click', (e) => {
+        const sb = e.target.closest('.seg-btn');
+        if (!sb) return;
+        const grp = sb.closest('.seg');
+        if (!grp || !grp.dataset.seg) return;
+        grp.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        sb.classList.add('active');
+        const k = grp.dataset.seg, v = sb.dataset.val;
+        if (k === 'regen') state.regenLv = Number(v);
+        else if (k === 'transType') state.transType = v;
+        else if (k === 'fiType') { state.fiType = v; $('bovRow').classList.toggle('hide', v !== 'turbo'); }
+        else if (k === 'bovStyle') state.bovStyle = v;
+        else if (k === 'gHybrid') state.gHybrid = v === 'on';
+        else if (k === 'mountDir') state.mountDir = v;
+      });
+
+      // Popcorn & Mixer Sliders
+      function setPopVol(pct) {
+        const v = clamp(pct, 0, 300);
+        state.popVol = v / 100;
+        $('popSlider').value = v;
+        $('popVal').textContent = v === 0 ? 'OFF (0%)' : v + '%';
+        document.querySelectorAll('#qpopRow [data-pop]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pop) === v));
+      }
+      $('popSlider').addEventListener('input', (e) => setPopVol(Number(e.target.value)));
+      $('qpopRow').addEventListener('click', (e) => { const b = e.target.closest('[data-pop]'); if (b) setPopVol(Number(b.dataset.pop)); });
+      $('popTestBtn').addEventListener('click', () => {
+        if (!MODES[state.mode].popcorn) { toast('퓨어 EV / SF 모드는 팝콘 미지원입니다.'); return; }
+        if (!audio.on) { toast('먼저 [시동 켜기]를 눌러주세요.'); return; }
+        triggerPopcorn(true);
+      });
+
+      $('volSlider').addEventListener('input', (e) => {
+        const v = Number(e.target.value); state.masterVol = v / 100; $('volVal').textContent = v + '%';
+        if (audio.ctx && audio.on) setP(audio.master.gain, state.masterVol, audio.ctx.currentTime, 0.03, 0.0001, 1.5);
+      });
+      $('engSlider').addEventListener('input', (e) => {
+        const v = Number(e.target.value); state.engVol = v / 100; $('engVal').textContent = v + '%';
+        if (audio.ctx) setP(audio.engGain.gain, state.engVol, audio.ctx.currentTime, 0.03, 0, 1.5);
+      });
+      $('fiSlider').addEventListener('input', (e) => {
+        const v = Number(e.target.value); state.fiVol = v / 100; $('fiVal').textContent = v + '%';
+        if (audio.ctx) setP(audio.fiBus.gain, state.fiVol, audio.ctx.currentTime, 0.03, 0, 1.5);
+      });
+      $('bassSlider').addEventListener('input', (e) => {
+        const db = Number(e.target.value); state.bassDb = db; $('bassVal').textContent = (db >= 0 ? '+' : '') + db + ' dB';
+        if (audio.ctx) setP(audio.bass.gain, db, audio.ctx.currentTime, 0.04, -6, 15);
+      });
+      $('charSlider').addEventListener('input', (e) => {
+        const v = Number(e.target.value); state.charVal = v / 100; $('charVal').textContent = v + '%';
+      });
+
+      // Custom Sampler & Background Controls
+      $('loadEngFileBtn').addEventListener('click', () => $('engFileIn').click());
+      $('loadPopFileBtn').addEventListener('click', () => $('popFileIn').click());
+      $('engFileIn').addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        await saveAsset('engine', f); await decodeCustom(f, 'engine'); e.target.value = '';
+      });
+      $('popFileIn').addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        await saveAsset('pop', f); await decodeCustom(f, 'pop'); e.target.value = '';
+      });
+      $('recEngBtn').addEventListener('click', () => recordMic('engine', $('recEngBtn'), 4000, '🎤 엔진 직접 녹음 (4초)'));
+      $('recPopBtn').addEventListener('click', () => recordMic('pop', $('recPopBtn'), 1500, '🎤 팝콘 녹음 (1.5초)'));
+      $('analyzeBtn').addEventListener('click', analyzeLongAudio);
+      $('clearCustomBtn').addEventListener('click', async () => {
+        stopCustomLoop(); audio.rawEngineBuf = null; audio.engineLoopBuf = null; audio.customPopBuf = null;
+        $('candList').innerHTML = ''; $('customSlotBadge').textContent = '커스텀 탭에서 등록'; $('customStatusPill').textContent = '미등록';
+        await deleteAsset('engine'); await deleteAsset('pop'); toast('커스텀 샘플 삭제 완료');
+      });
+
+      $('pickBgBtn').addEventListener('click', () => $('bgFileIn').click());
+      $('bgFileIn').addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        await saveAsset('bg', f); applyBgBlob(f); toast('🖼️ 커스텀 배경 적용 완료!'); e.target.value = '';
+      });
+      $('resetBgBtn').addEventListener('click', async () => {
+        $('hudBgImg').style.display = 'none'; $('hudBgVid').style.display = 'none'; $('hudBgVid').pause();
+        $('hudBgScrim').style.display = 'none'; await deleteAsset('bg'); toast('기본 OLED 블랙 복원');
+      });
+      $('bgDimSlider').addEventListener('input', (e) => {
+        const v = Number(e.target.value); $('bgDimVal').textContent = v + '%';
+        $('hudBgScrim').style.background = `rgba(0, 0, 0, ${(v / 100).toFixed(2)})`;
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.code === 'Escape' && state.fullscreen) { exitFullscreenHud(); return; }
+        if (e.key === '1') setHudDesign(1);
+        else if (e.key === '2') setHudDesign(2);
+        else if (e.key === '3') setHudDesign(3);
+        else if (e.code === 'KeyF' && !e.repeat) { if (state.fullscreen) exitFullscreenHud(); else enterFullscreenHud(); }
+        else if (e.code === 'Space' || e.code === 'ArrowUp') { if (state.source === 'sim') { e.preventDefault(); $('accBtn').classList.add('pressed'); setAccel(true); } }
+        else if (e.code === 'ArrowDown') { if (state.source === 'sim') { e.preventDefault(); state.ctrlMode = 'pedal'; $('brkBtn').classList.add('pressed'); state.isBrk = true; } }
+        else if (e.code === 'KeyQ' && !e.repeat) $('padDown').click();
+        else if (e.code === 'KeyE' && !e.repeat) $('padUp').click();
+        else if (e.code === 'KeyP' && !e.repeat) $('popTestBtn').click();
+        else if (e.code === 'KeyR' && audio.on && state.speed < 2) { $('revBtn').classList.add('pressed'); state.isRev = true; }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') { $('accBtn').classList.remove('pressed'); setAccel(false); }
+        else if (e.code === 'ArrowDown') { $('brkBtn').classList.remove('pressed'); state.isBrk = false; }
+        else if (e.code === 'KeyR') { $('revBtn').classList.remove('pressed'); state.isRev = false; }
+      });
+
+      // Initialize
+      setHudDesign(state.hudDesign);
+      setOrient('landscape');
+      selectMode('ev3gt');
+      setPopVol(180);
+      resizeD3Wave();
+      requestAnimationFrame(renderLoop);
+    })();
+  </script>
+</body>
+</html>
